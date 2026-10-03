@@ -8,4 +8,16 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+
+# 仅在生产域名升级资源请求，避免内网 HTTP 预览被升级到不存在的 HTTPS 服务。
+# 同名 CSP 响应头会合并，浏览器同时执行基础策略和这条升级策略。
+# Pages 的域名规则不按请求协议区分；不能用 https://:host/* 判断是否为 HTTPS。
+https://yuna.team/*
+  Content-Security-Policy: upgrade-insecure-requests
+https://www.yuna.team/*
+  Content-Security-Policy: upgrade-insecure-requests
+https://yuna.liugu.cc/*
+  Content-Security-Policy: upgrade-insecure-requests
+https://yuna-team-new.pages.dev/*
+  Content-Security-Policy: upgrade-insecure-requests
