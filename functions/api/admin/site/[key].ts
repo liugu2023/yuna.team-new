@@ -1,7 +1,7 @@
 import { badRequest, json, readJson } from "../../../_shared/http";
 import { queueMarkdownGithubSync } from "../../../_shared/github-markdown-sync";
 import { getAdminIdentity } from "../../../_shared/session";
-import { upsertSiteRecord } from "../../../_shared/site-records";
+import { SiteRecordValidationError, upsertSiteRecord } from "../../../_shared/site-records";
 import type { Env } from "../../../_shared/types";
 
 interface SaveSiteRecordPayload {
@@ -32,12 +32,18 @@ export const onRequestPut: PagesFunction<Env, "key"> = async ({ env, params, req
     return badRequest("内容类型无效");
   }
 
-  const record = await upsertSiteRecord(env, admin, {
-    key,
-    title,
-    kind: payload.kind,
-    content: payload.content,
-  });
+  let record;
+  try {
+    record = await upsertSiteRecord(env, admin, {
+      key,
+      title,
+      kind: payload.kind,
+      content: payload.content,
+    });
+  } catch (error) {
+    if (error instanceof SiteRecordValidationError) return badRequest(error.message);
+    throw error;
+  }
 
   if (payload.kind === "markdown") {
     queueMarkdownGithubSync(env, waitUntil, "site-markdown:update", admin);

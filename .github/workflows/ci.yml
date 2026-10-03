@@ -27,6 +27,8 @@ jobs:
       - run: npm ci
       - name: Functions 类型检查
         run: npx tsc --noEmit
+      - name: 课表订阅回归测试
+        run: npm run lesson:test
       - name: 样式自检
         run: npm run styles:check
       - name: 脚本依赖自检

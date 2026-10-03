@@ -1,4 +1,7 @@
 import type { Env, SiteRecord } from "./types";
+import { prepareLessonPlanCalendar } from "./lesson-calendar";
+
+export class SiteRecordValidationError extends Error {}
 
 export async function getSiteRecord(env: Env, key: string): Promise<SiteRecord | null> {
   return env.BLOG_DB.prepare("SELECT * FROM site_records WHERE key = ?")
@@ -13,6 +16,14 @@ export async function upsertSiteRecord(
 ): Promise<SiteRecord | null> {
   const existing = await getSiteRecord(env, record.key);
   const now = new Date().toISOString();
+  if (record.key === "lesson-plan") {
+    if (record.kind !== "json") throw new SiteRecordValidationError("授课计划须使用 JSON 格式");
+    try {
+      record = { ...record, content: prepareLessonPlanCalendar(record.content, existing?.content || null, now, env.PUBLIC_BASE_URL || "https://www.yuna.team") };
+    } catch (error) {
+      throw new SiteRecordValidationError(error instanceof Error ? error.message : "授课计划格式无效");
+    }
+  }
 
   if (existing) {
     await env.BLOG_DB.prepare(

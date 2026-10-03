@@ -33,10 +33,10 @@ function normalizeLessonLinks(value) {
 function normalizeLessonPlan(value) {
   const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
   const terms = (Array.isArray(source.terms) ? source.terms : [])
-    .map((term) => {
+    .map((term, termIndex) => {
       const rawTerm = term && typeof term === "object" ? term : {};
       const lessons = (Array.isArray(rawTerm.lessons) ? rawTerm.lessons : [])
-        .map((lesson) => {
+        .map((lesson, lessonIndex) => {
           const rawLesson = lesson && typeof lesson === "object" ? lesson : {};
           const topic = String(rawLesson.topic || "").trim();
           if (!topic) return null;
@@ -44,7 +44,11 @@ function normalizeLessonPlan(value) {
             ? String(rawLesson.status).trim()
             : "planned";
           return {
+            id: String(rawLesson.id || `legacy-lesson-${lessonIndex}`),
             date: lessonDateValue(rawLesson.date),
+            startTime: lessonTimeValue(rawLesson.startTime),
+            endTime: lessonTimeValue(rawLesson.endTime),
+            timeZone: "Asia/Shanghai",
             session: String(rawLesson.session ?? rawLesson.week ?? "").trim(),
             topic,
             department: String(rawLesson.department || "").trim(),
@@ -56,6 +60,7 @@ function normalizeLessonPlan(value) {
         })
         .filter(Boolean);
       return {
+        id: String(rawTerm.id || `legacy-term-${termIndex}`),
         label: String(rawTerm.label || "").trim(),
         subtitle: String(rawTerm.subtitle || "").trim(),
         order: Number.isFinite(Number(rawTerm.order)) ? Number(rawTerm.order) : 0,
@@ -68,13 +73,25 @@ function normalizeLessonPlan(value) {
   return { title: String(source.title || "").trim() || DEFAULT_LESSON_PLAN_TITLE, terms };
 }
 
+function lessonTimeValue(value) {
+  const raw = String(value || "").trim();
+  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(raw) ? raw : "";
+}
+
+function lessonTimeLabel(lesson) {
+  return lessonDateValue(lesson.date) && lessonTimeValue(lesson.startTime) && lessonTimeValue(lesson.endTime) && lesson.endTime > lesson.startTime
+    ? `${lesson.startTime}–${lesson.endTime}（北京时间）`
+    : "具体时间待定";
+}
+
 // 只接受 YYYY-MM-DD：纯字典序即时间序，不受时区影响。
 function lessonDateValue(value) {
   const raw = String(value || "").trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
   const loose = /^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$/.exec(raw);
   if (!loose) return "";
-  return `${loose[1]}-${loose[2].padStart(2, "0")}-${loose[3].padStart(2, "0")}`;
+  const date = `${loose[1]}-${loose[2].padStart(2, "0")}-${loose[3].padStart(2, "0")}`;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : "";
 }
 
 // 排课用的是自然日，不是时刻，因此按字符串逐段比较，避免 UTC 解析把跨零点的课挪到前一天。
@@ -212,8 +229,8 @@ function paintLessonPlan(container, plan) {
           ${terms
             .map((term) => {
               const count = termLessonCount(term);
-              const active = term.label === activeTerm.label;
-              return `<button class="team-term-button${active ? " is-active" : ""}" type="button" data-lesson-term-button="${escapeHtml(encodeURIComponent(term.label))}" aria-pressed="${active ? "true" : "false"}">${escapeHtml(term.label)}<span>${count ? `${count.toLocaleString("zh-CN")} 次` : "暂无排课"}</span></button>`;
+              const active = term.id === activeTerm.id;
+              return `<button class="team-term-button${active ? " is-active" : ""}" type="button" data-lesson-term-button="${escapeHtml(encodeURIComponent(term.id))}" aria-pressed="${active ? "true" : "false"}">${escapeHtml(term.label)}<span>${count ? `${count.toLocaleString("zh-CN")} 次` : "暂无排课"}</span></button>`;
             })
             .join("")}
         </div>
@@ -229,15 +246,16 @@ function paintLessonPlan(container, plan) {
     <div data-lesson-term-panels>
       ${terms
         .map((term) => {
-          const active = term.label === activeTerm.label;
+          const active = term.id === activeTerm.id;
           const lessons = sortedTermLessons(term);
           return `
-            <section class="lesson-term-panel" data-lesson-term-panel="${escapeHtml(term.label)}" aria-label="${escapeHtml(term.label)}" ${active ? "" : "hidden"}>
+            <section class="lesson-term-panel" data-lesson-term-panel="${escapeHtml(term.id)}" aria-label="${escapeHtml(term.label)}" ${active ? "" : "hidden"}>
               <div class="lesson-term-head">
                 <h2>${escapeHtml(term.label)}</h2>
                 ${term.subtitle ? `<p class="lesson-term-note">${escapeHtml(term.subtitle)}</p>` : ""}
                 ${lessons.length ? `<p class="lesson-term-stats">${lessonTermStats(lessons)}</p>` : ""}
               </div>
+              ${renderLessonSubscription(term)}
               ${
                 lessons.length
                   ? `<ol class="lesson-list lesson-timeline">${lessons.map((lesson) => renderLessonCard(lesson, lessonKey(term.label, lesson) === nextKey)).join("")}</ol>`
@@ -252,7 +270,51 @@ function paintLessonPlan(container, plan) {
   `;
 
   bindLessonPlanFilters(container);
+  bindLessonSubscriptions(container);
   container.querySelectorAll(".reveal").forEach((node) => node.classList.add("visible"));
+}
+
+function renderLessonSubscription(term) {
+  const url = new URL("/api/lesson-calendar.ics", window.location.origin);
+  url.searchParams.set("term", term.id);
+  const calendarUrl = url.href;
+  const webcalUrl = calendarUrl.replace(/^https?:/, "webcal:");
+  const confirmedCount = term.lessons.filter((lesson) => lesson.status !== "cancelled"
+    && lessonDateValue(lesson.date) && lessonTimeValue(lesson.startTime)
+    && lessonTimeValue(lesson.endTime) && lesson.endTime > lesson.startTime).length;
+  return `<div class="lesson-subscription">
+    <p class="meta">${confirmedCount ? `本届有 ${confirmedCount} 次课程可加入日历。` : "本届暂没有起止时间已确认且未取消的课程，当前日历没有可显示的课程。补全课程时间后会自动加入。"}</p>
+    <div class="lesson-subscription-actions">
+      <a class="btn secondary compact" href="${escapeHtml(webcalUrl)}">订阅本届课表</a>
+      <button type="button" class="btn ghost compact" data-copy-lesson-calendar="${escapeHtml(calendarUrl)}">复制订阅链接</button>
+      <a class="btn ghost compact" href="${escapeHtml(calendarUrl)}" download="${escapeHtml(`lessons-${term.id}.ics`)}">下载日历文件</a>
+    </div>
+    <p class="meta">订阅包含本届所有部门的课程，仅加入日期和起止时间已确认的课次；待定课程确认时间后会自动加入。课程时间以北京时间为准，更新频率由日历应用决定。</p>
+    <p class="meta">若无法直接订阅，请复制链接，在日历应用中选择「通过网址订阅」。也可下载日历文件后导入，但单次导入不会持续更新。</p>
+    ${url.protocol === "http:" ? '<p class="meta">当前为 HTTP 预览地址。若直接订阅失败，请复制订阅链接后添加；部分日历应用会将直接唤起的链接改用 HTTPS。</p>' : ""}
+    <label class="lesson-subscription-fallback" hidden>订阅地址（可手动复制）<input class="admin-input" type="url" readonly value="${escapeHtml(calendarUrl)}" /></label>
+    <span class="meta" data-lesson-subscription-message role="status"></span>
+  </div>`;
+}
+
+function bindLessonSubscriptions(container) {
+  container.querySelectorAll("[data-copy-lesson-calendar]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const subscription = button.closest(".lesson-subscription");
+      const message = subscription.querySelector("[data-lesson-subscription-message]");
+      try {
+        await navigator.clipboard.writeText(button.dataset.copyLessonCalendar);
+        message.textContent = "订阅链接已复制。";
+      } catch {
+        const fallback = subscription.querySelector(".lesson-subscription-fallback");
+        fallback.hidden = false;
+        const input = fallback.querySelector("input");
+        input.focus();
+        input.select();
+        message.textContent = "请手动复制上方订阅地址。";
+      }
+    });
+  });
 }
 
 function lessonKey(termLabel, lesson) {
@@ -373,7 +435,7 @@ function renderLessonHighlight(highlight) {
         </div>
         <h2>${escapeHtml(lesson.topic)}</h2>
         <dl class="lesson-facts">
-          ${lesson.date ? `<div class="lesson-fact"><dt>时间</dt><dd>${escapeHtml(lessonDateWithWeekday(lesson.date))}</dd></div>` : ""}
+          ${lesson.date ? `<div class="lesson-fact"><dt>时间</dt><dd>${escapeHtml(lessonDateWithWeekday(lesson.date))} ${escapeHtml(lessonTimeLabel(lesson))}</dd></div>` : ""}
           ${lesson.session ? `<div class="lesson-fact"><dt>第几次</dt><dd>${escapeHtml(lesson.session)}</dd></div>` : ""}
           ${lesson.department ? `<div class="lesson-fact"><dt>部门</dt><dd>${escapeHtml(lesson.department)}</dd></div>` : ""}
           ${lesson.instructor ? `<div class="lesson-fact"><dt>授课人</dt><dd>${escapeHtml(lesson.instructor)}</dd></div>` : ""}
@@ -409,6 +471,7 @@ function renderLessonCard(lesson, isNext = false) {
           <span class="lesson-status is-${escapeHtml(lesson.status)}">${escapeHtml(lessonStatusLabel(lesson.status))}</span>
         </div>
         <h3>${lesson.status === "cancelled" ? `<s>${escapeHtml(topic)}</s>` : escapeHtml(topic)}</h3>
+        <p class="lesson-card-time">${escapeHtml(lessonTimeLabel(lesson))}</p>
         ${
           lesson.instructor || lesson.location
             ? `<dl class="lesson-facts">
@@ -498,7 +561,7 @@ function ensureLessonPlanEditorModal() {
       <div class="modal-head">
         <div>
           <h2>编辑授课计划</h2>
-          <p class="meta">保存后写入 D1 数据库（lesson-plan 记录），并保留增量备份；前端页面直接读取这份数据。</p>
+          <p class="meta">日期和起止时间全部确定后，课程才会加入日历订阅。所有时间均为北京时间。</p>
         </div>
         <button type="button" class="icon-button" data-lesson-plan-close aria-label="关闭编辑器">×</button>
       </div>
@@ -535,7 +598,7 @@ function ensureLessonPlanEditorModal() {
 function lessonEditorTermHtml(term) {
   const lessons = Array.isArray(term?.lessons) ? term.lessons : [];
   return `
-    <fieldset class="lesson-term-editor" data-lesson-term>
+    <fieldset class="lesson-term-editor" data-lesson-term data-lesson-term-id="${escapeHtml(term?.id || crypto.randomUUID())}">
       <legend>${escapeHtml(term?.label || "新届次")}</legend>
       <div class="grid">
         <label>届次名称<input class="admin-input" data-lesson-term-label value="${escapeHtml(term?.label || "")}" placeholder="第十届 · 2026 春" /></label>
@@ -562,7 +625,7 @@ function lessonEditorRowHtml(lesson = {}) {
     .map((link) => `${link.label || "资料"}：${link.url}`)
     .join("\n");
   return `
-    <div class="lesson-editor-row" data-lesson-row>
+    <div class="lesson-editor-row" data-lesson-row data-lesson-id="${escapeHtml(lesson.id || crypto.randomUUID())}">
       <div class="lesson-editor-row-head">
         <span class="lesson-editor-row-index" aria-hidden="true"></span>
         <div class="lesson-editor-row-actions">
@@ -573,9 +636,14 @@ function lessonEditorRowHtml(lesson = {}) {
       </div>
       <label>主题<input class="admin-input" data-lesson-topic value="${escapeHtml(lesson.topic || "")}" placeholder="本次授课主题（必填）" /></label>
       <div class="grid">
-        <label>授课时间（选填）<input class="admin-input" data-lesson-date type="date" value="${escapeHtml(lesson.date || "")}" /></label>
+        <label>授课日期（选填）<input class="admin-input" data-lesson-date type="date" value="${escapeHtml(lesson.date || "")}" /></label>
         <label>第几次课<input class="admin-input" data-lesson-session value="${escapeHtml(lesson.session || "")}" placeholder="第 3 次" /></label>
       </div>
+      <div class="grid">
+        <label>开始时间（北京时间，选填）<input class="admin-input" data-lesson-start-time type="time" value="${escapeHtml(lesson.startTime || "")}" /></label>
+        <label>结束时间（北京时间，选填）<input class="admin-input" data-lesson-end-time type="time" value="${escapeHtml(lesson.endTime || "")}" /></label>
+      </div>
+      <p class="meta">时间未确认时请留空；填写时间时需同时填写日期、开始和结束时间，结束须晚于开始。</p>
       <div class="grid">
         <label>授课人<input class="admin-input" data-lesson-instructor value="${escapeHtml(lesson.instructor || "")}" placeholder="授课人" /></label>
         <label>地点<input class="admin-input" data-lesson-location value="${escapeHtml(lesson.location || "")}" placeholder="东区办公室 / 线上" /></label>
@@ -718,11 +786,17 @@ function openLessonPlanEditor(plan, onSaved) {
           return;
         }
         const date = row.querySelector("[data-lesson-date]").value.trim();
-        if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !lessonDateValue(date))) {
           setMessage(`课次「${topic}」的日期格式无效。`, true);
           return;
         }
         const links = [];
+        const startTime = row.querySelector("[data-lesson-start-time]").value.trim();
+        const endTime = row.querySelector("[data-lesson-end-time]").value.trim();
+        if ((startTime || endTime) && (!date || !lessonTimeValue(startTime) || !lessonTimeValue(endTime) || endTime <= startTime)) {
+          setMessage(`课次「${topic}」请填写日期和完整起止时间，结束时间须晚于开始时间。`, true);
+          return;
+        }
         for (const line of row.querySelector("[data-lesson-links]").value.split("\n").map((item) => item.trim()).filter(Boolean)) {
           const separator = line.search(/[：:]/);
           const linkLabel = (separator >= 0 ? line.slice(0, separator) : "").trim();
@@ -734,7 +808,11 @@ function openLessonPlanEditor(plan, onSaved) {
           links.push({ label: linkLabel || "资料", url });
         }
         lessons.push({
+          id: row.dataset.lessonId,
           date,
+          startTime,
+          endTime,
+          timeZone: "Asia/Shanghai",
           session: row.querySelector("[data-lesson-session]").value.trim(),
           topic,
           department: row.querySelector("[data-lesson-department]").value,
@@ -745,6 +823,7 @@ function openLessonPlanEditor(plan, onSaved) {
         });
       }
       terms.push({
+        id: fieldset.dataset.lessonTermId,
         label,
         subtitle: fieldset.querySelector("[data-lesson-term-note]").value.trim(),
         lessons,
@@ -758,12 +837,16 @@ function openLessonPlanEditor(plan, onSaved) {
     });
     setMessage("正在保存...");
     saveButton.disabled = true;
+    let saved = false;
     try {
       await saveSiteJsonRecord(LESSON_PLAN_KEY, nextPlan.title, nextPlan);
-      onSaved?.(nextPlan);
+      saved = true;
+      onSaved?.(await loadLessonPlan());
       close();
     } catch (error) {
-      setMessage(`保存失败：${error.message}。页面显示的仍是旧数据，请重试。`, true);
+      setMessage(saved
+        ? `已保存，但刷新课表失败：${error.message}。请刷新页面查看最新课表。`
+        : `保存失败：${error.message}。页面显示的仍是旧数据，请重试。`, true);
     } finally {
       saveButton.disabled = false;
     }

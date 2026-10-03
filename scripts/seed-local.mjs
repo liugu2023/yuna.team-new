@@ -429,7 +429,7 @@ json("hall-of-fame", "网协名人堂", Array.from({ length: 8 }, (_, i) => ({
   title: `第${i + 1}届会长`,
 })));
 
-// 授课计划：多届、四部门 + 公开课、三种状态、有/无日期、有/无资源链接。
+// 授课计划：多届、四部门 + 公开课、三种状态、确定时间/仅日期/待定、有/无资源链接。
 const lessonDepts = ["开发部", "网络安全部", "运维部", "组宣部", "公开课"];
 const topics = {
   开发部: ["HTML/CSS 基础", "JavaScript 入门", "Vue 组件与状态", "后端 API 设计"],
@@ -450,8 +450,13 @@ function lessonsFor(termIndex, baseDate) {
       const future = iso > "2026-09-26";
       const status = termIndex > 0 ? (n % 7 === 0 ? "cancelled" : "completed") : future ? (n % 6 === 0 ? "cancelled" : "planned") : "completed";
       const noDate = termIndex === 0 && i === topics[department].length - 1;
+      const confirmedTime = !noDate && n % 5 !== 0;
       list.push({
+        id: `seed-lesson-${termIndex}-${n}`,
         date: noDate ? "" : iso,
+        startTime: confirmedTime ? "19:00" : "",
+        endTime: confirmedTime ? "20:30" : "",
+        timeZone: "Asia/Shanghai",
         session: `第 ${i + 1} 次课`,
         topic,
         department,
@@ -470,9 +475,9 @@ function lessonsFor(termIndex, baseDate) {
 json("lesson-plan", "授课计划", {
   title: "授课计划",
   terms: [
-    { label: "第十届 · 2026 秋", subtitle: "每周六 19:00 · 东区 A301 / 线上", order: 3, lessons: lessonsFor(0, "2026-09-01") },
-    { label: "第十届 · 2026 春", subtitle: "每周日下午", order: 2, lessons: lessonsFor(1, "2026-03-01") },
-    { label: "第九届 · 2025 秋", subtitle: "", order: 1, lessons: lessonsFor(2, "2025-09-01").slice(0, 8) },
+    { id: "seed-2026-autumn", label: "第十届 · 2026 秋", subtitle: "本地模拟课表 · 时间以各课次为准", order: 3, lessons: lessonsFor(0, "2026-09-01") },
+    { id: "seed-2026-spring", label: "第十届 · 2026 春", subtitle: "本地模拟课表", order: 2, lessons: lessonsFor(1, "2026-03-01") },
+    { id: "seed-2025-autumn", label: "第九届 · 2025 秋", subtitle: "", order: 1, lessons: lessonsFor(2, "2025-09-01").slice(0, 8) },
   ],
 });
 

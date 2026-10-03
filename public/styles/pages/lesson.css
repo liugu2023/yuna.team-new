@@ -541,6 +541,20 @@
 .page-lesson .lesson-term-adder .btn { height: 40px; }
 .page-lesson .lesson-plan-editor [data-lesson-plan-message]:empty { display: none; }
 
+.page-lesson .lesson-subscription {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+  padding: var(--space-4);
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-md);
+}
+.page-lesson .lesson-subscription-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.page-lesson .lesson-subscription .meta { margin: 0; }
+.page-lesson .lesson-subscription [role="status"]:empty { display: none; }
+.page-lesson .lesson-subscription-fallback input { width: 100%; margin-top: var(--space-2); }
+.page-lesson .lesson-card-time { margin: var(--space-2) 0; font-size: var(--fs-sm); color: var(--c-text-2); }
+
 /* =========================================================
    断点
    ========================================================= */
