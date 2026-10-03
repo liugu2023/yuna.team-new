@@ -8,6 +8,7 @@ import { style, wrapText } from "../ui.js";
 
 const LESSON_KEY = "lesson-plan";
 const DEFAULT_TITLE = "授课计划";
+const TIME_ZONE = "Asia/Shanghai";
 
 const STATUS_LABELS: Record<LessonEntry["status"], string> = {
   planned: "待授课",
@@ -26,22 +27,48 @@ function normalizeLinks(value: unknown, base: string): Array<{ label: string; ur
     .filter((link) => link.url);
 }
 
+function normalizeDate(value: unknown): string {
+  const parts = /^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$/.exec(String(value ?? "").trim());
+  if (!parts) return "";
+  const date = `${parts[1]}-${parts[2].padStart(2, "0")}-${parts[3].padStart(2, "0")}`;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date ? date : "";
+}
+
+function normalizeTime(value: unknown): string {
+  const time = String(value ?? "").trim();
+  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : "";
+}
+
+function timeLabel(lesson: LessonEntry): string {
+  if (!lesson.date) return "日期待定";
+  const zone = lesson.timeZone === TIME_ZONE ? "北京时间" : lesson.timeZone;
+  if (!lesson.startTime) return `具体时间待定（${zone}）`;
+  return lesson.endTime && lesson.endTime > lesson.startTime
+    ? `${lesson.startTime}–${lesson.endTime}（${zone}）`
+    : `${lesson.startTime} 开始，结束时间待定（${zone}）`;
+}
+
 /** 与 public/js/lesson-plan.js 的归一化保持一致：没有主题的课次丢弃，非法状态退回 planned。 */
 function normalizePlan(value: unknown, base: string): LessonPlan {
   const source = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const terms: LessonTerm[] = [];
-  for (const item of Array.isArray(source.terms) ? source.terms : []) {
+  for (const [termIndex, item] of (Array.isArray(source.terms) ? source.terms : []).entries()) {
     const rawTerm = (item ?? {}) as Record<string, unknown>;
     const label = String(rawTerm.label ?? "").trim();
     if (!label) continue;
     const lessons: LessonEntry[] = [];
-    for (const lesson of Array.isArray(rawTerm.lessons) ? rawTerm.lessons : []) {
+    for (const [lessonIndex, lesson] of (Array.isArray(rawTerm.lessons) ? rawTerm.lessons : []).entries()) {
       const rawLesson = (lesson ?? {}) as Record<string, unknown>;
       const topic = String(rawLesson.topic ?? "").trim();
       if (!topic) continue;
       const status = String(rawLesson.status ?? "").trim();
       lessons.push({
-        date: String(rawLesson.date ?? "").trim(),
+        id: String(rawLesson.id ?? "").trim() || `legacy-lesson-${lessonIndex}`,
+        date: normalizeDate(rawLesson.date),
+        startTime: normalizeTime(rawLesson.startTime),
+        endTime: normalizeTime(rawLesson.endTime),
+        timeZone: String(rawLesson.timeZone ?? "").trim() || TIME_ZONE,
         session: String(rawLesson.session ?? rawLesson.week ?? "").trim(),
         topic,
         department: String(rawLesson.department ?? "").trim(),
@@ -51,8 +78,11 @@ function normalizePlan(value: unknown, base: string): LessonPlan {
         links: normalizeLinks(rawLesson.links, base),
       });
     }
-    lessons.sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || a.session.localeCompare(b.session, "zh-CN", { numeric: true }));
+    lessons.sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999")
+      || (a.startTime || "24:00").localeCompare(b.startTime || "24:00")
+      || a.session.localeCompare(b.session, "zh-CN", { numeric: true }));
     terms.push({
+      id: String(rawTerm.id ?? "").trim() || `legacy-term-${termIndex}`,
       label,
       subtitle: String(rawTerm.subtitle ?? "").trim(),
       order: Number.isFinite(Number(rawTerm.order)) ? Number(rawTerm.order) : 0,
@@ -70,7 +100,7 @@ function statusLabel(status: LessonEntry["status"]): string {
   return style.yellow(label);
 }
 
-export async function runLesson(ctx: CommandContext): Promise<void> {
+export async function runLesson(ctx: CommandContext, now = Date.now()): Promise<void> {
   const status = (ctx.flags.status ?? "").trim();
   if (status && !Object.hasOwn(STATUS_LABELS, status)) {
     throw new UsageError(`--status 只支持 ${Object.keys(STATUS_LABELS).join(" | ")}。`);
@@ -88,14 +118,29 @@ export async function runLesson(ctx: CommandContext): Promise<void> {
       const available = plan.terms.map((term) => term.label).join("、") || "（还没有届次）";
       throw new UsageError(`没有找到匹配「${ctx.flags.term}」的届次。现有：${available}`);
     }
-  } else if (!ctx.flags.all) {
+  } else if (!ctx.flags.all && !ctx.flags.next) {
     terms = terms.slice(0, 1);
   }
 
-  const filtered = terms.map((term) => {
+  let filtered = terms.map((term) => {
     const lessons = status ? term.lessons.filter((lesson) => lesson.status === status) : term.lessons;
     return { ...term, lessons: limit > 0 ? lessons.slice(0, limit) : lessons, total: lessons.length };
   });
+
+  if (ctx.flags.next) {
+    // Convert the current instant to a Beijing calendar date without depending on the host timezone.
+    const today = new Date(now + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const candidates = terms.flatMap(term => term.lessons.map(lesson => ({ term, lesson })))
+      .filter(({ lesson }) => lesson.status === "planned" && lesson.date >= today && lesson.timeZone === TIME_ZONE
+        && (!lesson.startTime || Date.parse(`${lesson.date}T${lesson.startTime}:00+08:00`) > now))
+      // A date without a start time remains a candidate that day, after its confirmed future times.
+      .sort((a, b) => a.lesson.date.localeCompare(b.lesson.date)
+        || (a.lesson.startTime || "24:00").localeCompare(b.lesson.startTime || "24:00")
+        || a.term.label.localeCompare(b.term.label, "zh-CN", { numeric: true })
+        || a.lesson.session.localeCompare(b.lesson.session, "zh-CN", { numeric: true }));
+    const next = candidates[0];
+    filtered = next ? [{ ...next.term, lessons: [next.lesson], total: 1 }] : [];
+  }
 
   if (ctx.flags.json) {
     ctx.out(JSON.stringify({ title: plan.title, terms: filtered }, null, 2));
@@ -106,6 +151,15 @@ export async function runLesson(ctx: CommandContext): Promise<void> {
   const totalLessons = plan.terms.reduce((sum, term) => sum + term.lessons.length, 0);
   out();
   out(`  ${style.bold(style.brand(plan.title))}${style.dim(`  共 ${plan.terms.length} 个届次 / ${totalLessons} 次课`)}`);
+
+  if (ctx.flags.next) {
+    out(style.dim("  下一次课按北京时间、已确定日期和待授课状态选择。"));
+    if (!filtered.length) {
+      out();
+      out(style.dim("  暂无已确定日期的下一次课；可用 yuna lesson --all 查看待定安排。"));
+      return;
+    }
+  }
 
   if (!plan.terms.length) {
     out();
@@ -123,7 +177,7 @@ export async function runLesson(ctx: CommandContext): Promise<void> {
     }
     for (const lesson of term.lessons) {
       out();
-      const heading = joinParts([lesson.session, lesson.date || "时间待定"]);
+      const heading = joinParts([lesson.session, lesson.date, timeLabel(lesson)]);
       out(`    ${style.bold(heading)}  ${statusLabel(lesson.status)}`);
       for (const line of wrapText(lesson.topic, ctx.width, "      ")) out(line);
       const details = joinParts([lesson.department, lesson.instructor ? `授课人 ${lesson.instructor}` : null, lesson.location]);
@@ -136,7 +190,7 @@ export async function runLesson(ctx: CommandContext): Promise<void> {
     }
   }
 
-  if (!keyword && !ctx.flags.all && plan.terms.length > 1) {
+  if (!keyword && !ctx.flags.all && !ctx.flags.next && plan.terms.length > 1) {
     out();
     out(style.dim(`只显示了最新一届。用 yuna lesson --all 看全部 ${plan.terms.length} 个届次，或 --term <关键词> 指定。`));
   }

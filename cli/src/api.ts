@@ -4,12 +4,17 @@ import { fetchImpl } from "./net.js";
 
 export const DEFAULT_BASE = "https://www.yuna.team";
 
+export type ApiErrorCode = "DNS_ERROR" | "CONNECTION_REFUSED" | "TIMEOUT" | "CERTIFICATE_ERROR"
+  | "NETWORK_ERROR" | "RESPONSE_FORMAT_ERROR" | "HTTP_ERROR" | "CONFIGURATION_ERROR";
+
 export class ApiError extends Error {
   readonly status?: number;
-  constructor(message: string, status?: number) {
+  readonly code?: ApiErrorCode;
+  constructor(message: string, status?: number, code?: ApiErrorCode) {
     super(message);
     this.name = "ApiError";
     if (status !== undefined) this.status = status;
+    if (code !== undefined) this.code = code;
   }
 }
 
@@ -62,7 +67,11 @@ export interface ProjectEntry {
 }
 
 export interface LessonEntry {
+  id: string;
   date: string;
+  startTime: string;
+  endTime: string;
+  timeZone: string;
   session: string;
   topic: string;
   department: string;
@@ -73,6 +82,7 @@ export interface LessonEntry {
 }
 
 export interface LessonTerm {
+  id: string;
   label: string;
   subtitle: string;
   order: number;
@@ -102,8 +112,30 @@ function normalizeBase(value: string): string {
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error();
     return url.href.replace(/\/+$/, "");
   } catch {
-    throw new ApiError("站点地址无效：--base 需要 HTTP(S) 地址，不能包含登录凭据、查询参数或锚点。");
+    throw new ApiError("站点地址无效：--base 需要 HTTP(S) 地址，不能包含登录凭据、查询参数或锚点。", undefined, "CONFIGURATION_ERROR");
   }
+}
+
+/** Classify the existing failed request without copying exception text or making another request. */
+function networkErrorCode(error: unknown): ApiErrorCode {
+  const codes = new Set<string>();
+  const seen = new Set<unknown>();
+  function visit(value: unknown): void {
+    if (!value || typeof value !== "object" || seen.has(value)) return;
+    seen.add(value);
+    const item = value as { code?: unknown; name?: unknown; cause?: unknown; errors?: unknown };
+    if (typeof item.code === "string") codes.add(item.code);
+    if (item.name === "TimeoutError") codes.add("ETIMEDOUT");
+    visit(item.cause);
+    if (Array.isArray(item.errors)) item.errors.forEach(visit);
+  }
+  visit(error);
+  if ([...codes].some(code => /^(?:CERT_|ERR_TLS_CERT_|ERR_SSL_CERTIFICATE_)/.test(code)
+    || ["DEPTH_ZERO_SELF_SIGNED_CERT", "SELF_SIGNED_CERT_IN_CHAIN", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "UNABLE_TO_GET_ISSUER_CERT", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY"].includes(code))) return "CERTIFICATE_ERROR";
+  if (codes.has("ENOTFOUND") || codes.has("EAI_AGAIN")) return "DNS_ERROR";
+  if (["ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"].some(code => codes.has(code))) return "TIMEOUT";
+  if (codes.has("ECONNREFUSED")) return "CONNECTION_REFUSED";
+  return "NETWORK_ERROR";
 }
 
 /** 把 undici 藏在 error.cause 里的真实原因（ENOTFOUND / ECONNREFUSED / 证书错误…）拿出来。 */
@@ -163,22 +195,22 @@ export class YunaApi {
       text = await response.text();
     } catch (error) {
       const reason = signal.aborted ? `请求超时（总计 ${this.timeoutMs}ms）` : describeNetworkError(error, this.timeoutMs);
-      throw new ApiError(`无法连接 ${url.href}：${reason}\n${networkHints()}`);
+      throw new ApiError(`无法连接 ${url.href}：${reason}\n${networkHints()}`, undefined, signal.aborted ? "TIMEOUT" : networkErrorCode(error));
     }
 
     let payload: unknown = null;
     try {
       payload = text ? JSON.parse(text) : null;
     } catch {
-      throw new ApiError(`接口返回了非 JSON 响应（HTTP ${response.status}）。`, response.status);
+      throw new ApiError(`接口返回了非 JSON 响应（HTTP ${response.status}）。`, response.status, "RESPONSE_FORMAT_ERROR");
     }
 
     if (!response.ok) {
       const message = (payload as { error?: string } | null)?.error || `请求失败（HTTP ${response.status}）`;
-      throw new ApiError(message, response.status);
+      throw new ApiError(message, response.status, "HTTP_ERROR");
     }
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-      throw new ApiError("接口返回的数据格式无效，预期为 JSON 对象。", response.status);
+      throw new ApiError("接口返回的数据格式无效，预期为 JSON 对象。", response.status, "RESPONSE_FORMAT_ERROR");
     }
     return payload as T;
   }
@@ -194,12 +226,12 @@ export class YunaApi {
       perPage: options.limit,
     });
     if (!Array.isArray(data.posts) || data.posts.some((post) => !post || typeof post.slug !== "string" || typeof post.title !== "string")) {
-      throw new ApiError("文章列表格式无效。");
+      throw new ApiError("文章列表格式无效。", undefined, "RESPONSE_FORMAT_ERROR");
     }
     if (data.pagination) {
       const { page, perPage, total, totalPages } = data.pagination;
       if (![page, perPage, totalPages].every((value) => Number.isSafeInteger(value) && value > 0) || !Number.isSafeInteger(total) || total < 0) {
-        throw new ApiError("文章分页信息无效。");
+        throw new ApiError("文章分页信息无效。", undefined, "RESPONSE_FORMAT_ERROR");
       }
     }
     return data;
@@ -208,7 +240,7 @@ export class YunaApi {
   async getPost(slug: string): Promise<{ post: PublicPost; markdown: string }> {
     const data = await this.get<{ post: PublicPost; markdown?: string }>(`/api/posts/${encodeURIComponent(slug)}`);
     if (!data.post || typeof data.post.slug !== "string" || typeof data.post.title !== "string" || (data.markdown !== undefined && typeof data.markdown !== "string")) {
-      throw new ApiError("文章详情格式无效。");
+      throw new ApiError("文章详情格式无效。", undefined, "RESPONSE_FORMAT_ERROR");
     }
     return { post: data.post, markdown: data.markdown ?? "" };
   }
@@ -216,7 +248,7 @@ export class YunaApi {
   async getRecords(keys: string[]): Promise<Record<string, SiteRecord | null>> {
     if (!keys.length) return {};
     const data = await this.get<{ records?: Record<string, SiteRecord | null> }>("/api/site", { keys: keys.join(",") });
-    if (!data.records || typeof data.records !== "object" || Array.isArray(data.records)) throw new ApiError("站点记录格式无效。");
+    if (!data.records || typeof data.records !== "object" || Array.isArray(data.records)) throw new ApiError("站点记录格式无效。", undefined, "RESPONSE_FORMAT_ERROR");
     return data.records;
   }
 
@@ -225,11 +257,11 @@ export class YunaApi {
     const records = await this.getRecords([key]);
     const record = records[key] ?? null;
     if (!record) return null;
-    if (record.kind !== "json") throw new ApiError(`站点记录 ${key} 的类型不是 JSON。`);
+    if (record.kind !== "json") throw new ApiError(`站点记录 ${key} 的类型不是 JSON。`, undefined, "RESPONSE_FORMAT_ERROR");
     try {
       return JSON.parse(record.content || "null") as T;
     } catch {
-      throw new ApiError(`站点记录 ${key} 的内容不是合法 JSON。`);
+      throw new ApiError(`站点记录 ${key} 的内容不是合法 JSON。`, undefined, "RESPONSE_FORMAT_ERROR");
     }
   }
 }

@@ -1,6 +1,12 @@
 // 终端 Markdown 渲染：覆盖站点文章实际用到的子集（标题、列表、代码块、表格、引用、图片、链接、强调）。
 // 目标是“读得下去”，不是完整实现 Markdown 规范。
-import { displayWidth, padEndWidth, style, truncateWidth, wrapText } from "./ui.js";
+import { displayWidth, padEndWidth, style, wrapText } from "./ui.js";
+import { resolveSafeLink } from "./links.js";
+
+export interface MarkdownOptions {
+  /** 当前文章的完整页面地址，用于解析附件、站内链接及锚点。 */
+  pageUrl?: string;
+}
 
 const ENTITIES: Record<string, string> = {
   amp: "&",
@@ -23,40 +29,79 @@ function decodeEntities(text: string): string {
   });
 }
 
-/** 行内格式：代码、链接、图片、粗斜体、删除线。 */
-export function inlineMarkdown(text: string): string {
-  const codes: string[] = [];
-  let out = decodeEntities(text);
+/** Match each code span with the next backtick run of exactly the same length. */
+function protectInlineCode(text: string, protect: (value: string) => string): string {
+  const fences = [...text.matchAll(/`+/g)];
+  const nextByLength = new Map<number, number>();
+  const closingIndexes: number[] = [];
+  for (let index = fences.length - 1; index >= 0; index--) {
+    const length = fences[index]![0].length;
+    closingIndexes[index] = nextByLength.get(length) ?? -1;
+    nextByLength.set(length, index);
+  }
+  const pieces: string[] = [];
+  let cursor = 0;
+  for (let index = 0; index < fences.length; index++) {
+    const closingIndex = closingIndexes[index]!;
+    if (closingIndex < 0) continue;
+    const opening = fences[index]!;
+    const closing = fences[closingIndex]!;
+    pieces.push(text.slice(cursor, opening.index), protect(text.slice(opening.index + opening[0].length, closing.index)));
+    cursor = closing.index + closing[0].length;
+    index = closingIndex;
+  }
+  pieces.push(text.slice(cursor));
+  return pieces.join("");
+}
 
-  out = out.replace(/`([^`]+)`/g, (_match, code: string) => {
-    codes.push(style.cyan(code));
-    return `\u0000${codes.length - 1}\u0000`;
-  });
-  out = out.replace(/<((?:https?:\/\/|mailto:)[^>\s]+)>/g, (_match, url: string) => style.dim(url));
-  out = out.replace(/<([^<>\s@]+@[^<>\s@]+\.[^<>\s@]+)>/g, (_match, email: string) => style.dim(email));
+/** 行内格式：代码、链接、图片、粗斜体、删除线。 */
+export function inlineMarkdown(text: string, options: MarkdownOptions = {}): string {
+  const literals: string[] = [];
+  const protect = (value: string): string => {
+    literals.push(value);
+    return `\u0000${literals.length - 1}\u0000`;
+  };
+  const linkUrl = (value: string): string => {
+    const raw = decodeEntities(value).trim();
+    const resolved = resolveSafeLink(raw, options.pageUrl ?? "https://example.invalid", options.pageUrl ?? "/");
+    if (!resolved) return "";
+    // 无文章地址的调用仍保留相对地址，兼容原有渲染器用法。
+    return options.pageUrl || /^[a-z][a-z\d+.-]*:/i.test(raw) ? resolved : raw;
+  };
+  const renderLink = (label: string, value: string): string => {
+    const url = linkUrl(value);
+    if (!url) return label;
+    if (!label) return style.dim(`‹${protect(url)}›`);
+    if (label === url) return style.underline(protect(url));
+    return `${style.underline(label)} ${style.dim(`‹${protect(url)}›`)}`;
+  };
+  const renderImage = (alt: string, value: string): string => {
+    const url = linkUrl(value);
+    return style.dim(`${alt ? `[图片：${alt}]` : "[图片]"}${url ? ` ‹${protect(url)}›` : ""}`);
+  };
+
+  // 代码先于实体和链接解析保护；示例中的 HTML、Markdown 和 &amp; 必须保持原样。
+  let out = protectInlineCode(text, code => protect(style.cyan(code)));
+  out = decodeEntities(out);
+  out = out.replace(/<((?:https?:\/\/|mailto:)[^>\s]+)>/g, (_match, url: string) => style.dim(protect(linkUrl(url))));
+  out = out.replace(/<([^<>\s@]+@[^<>\s@]+\.[^<>\s@]+)>/g, (_match, email: string) => style.dim(protect(email)));
   // 站点文章里混着原生 HTML 链接（<a class="link-button" href="…">文字</a>）。
   // 如果先做去标签，href 会连地址一起被吃掉，所以这里先把链接还原成「文字 ‹地址›」。
   out = out.replace(/<a\b[^>]*?href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_match, rawUrl: string, rawLabel: string) => {
-    const url = decodeEntities(rawUrl).trim();
     const label = decodeEntities(rawLabel.replace(/<[^>]+>/g, "")).trim();
-    if (!url) return label;
-    if (!label) return style.dim(`‹${url}›`);
-    if (label === url) return style.underline(label);
-    return `${style.underline(label)} ${style.dim(`‹${url}›`)}`;
+    return renderLink(label, rawUrl);
   });
   out = out.replace(/<img\b([^>]*)>/gi, (_match, attrs: string) => {
     const alt = decodeEntities(attrs.match(/\balt=["']([^"']*)["']/i)?.[1] ?? "").trim();
-    const src = decodeEntities(attrs.match(/\bsrc=["']([^"']+)["']/i)?.[1] ?? "").trim();
-    return style.dim(alt ? `[图片：${alt}]` : src ? `[图片：${src}]` : "[图片]");
+    const src = attrs.match(/\bsrc=["']([^"']+)["']/i)?.[1] ?? "";
+    return renderImage(alt, src);
   });
   out = out.replace(/<br\s*\/?>/gi, "\n");
-  out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_match, alt: string) =>
-    style.dim(alt ? `[图片：${alt}]` : "[图片]"),
+  out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_match, alt: string, url: string) =>
+    renderImage(alt, url),
   );
   out = out.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_match, label: string, url: string) => {
-    const clean = decodeEntities(label);
-    if (clean === url) return style.underline(clean);
-    return `${style.underline(clean)} ${style.dim(`‹${url}›`)}`;
+    return renderLink(decodeEntities(label), url);
   });
   out = out.replace(/\*\*([^*]+)\*\*/g, (_match, value: string) => style.bold(value));
   out = out.replace(/__([^_]+)__/g, (_match, value: string) => style.bold(value));
@@ -64,7 +109,7 @@ export function inlineMarkdown(text: string): string {
   out = out.replace(/(^|[^_\w])_([^_\n]+)_/g, (_match, prefix: string, value: string) => `${prefix}${style.italic(value)}`);
   out = out.replace(/~~([^~]+)~~/g, (_match, value: string) => style.dim(value));
   out = out.replace(/<[^>]+>/g, "");
-  out = out.replace(/\u0000(\d+)\u0000/g, (_match, index: string) => codes[Number(index)] ?? "");
+  out = out.replace(/\u0000(\d+)\u0000/g, (_match, index: string) => literals[Number(index)] ?? "");
   return out;
 }
 
@@ -81,7 +126,7 @@ function isDelimiterRow(line: string): boolean {
   return line.includes("-") && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(line);
 }
 
-export function renderMarkdown(source: string, width: number): string {
+export function renderMarkdown(source: string, width: number, options: MarkdownOptions = {}): string {
   const lines = String(source ?? "").replace(/\r\n?/g, "\n").split("\n");
   const out: string[] = [];
   const push = (line = ""): void => {
@@ -97,28 +142,45 @@ export function renderMarkdown(source: string, width: number): string {
     wrapped.forEach((line, position) => push(position === 0 ? `  ${prefix}${line}` : hanging + line));
   };
   const pushTable = (header: string[], rows: string[][]): void => {
-    const render = (row: string[]): string[] => header.map((_cell, index) => inlineMarkdown((row[index] ?? "").trim()));
+    const render = (row: string[]): string[] => header.map((_cell, index) => inlineMarkdown((row[index] ?? "").trim(), options));
     const head = render(header);
     const body = rows.map(render);
     const widths = head.map((value, index) =>
       Math.max(displayWidth(value), ...body.map((row) => displayWidth(row[index] ?? "")), 2),
     );
     const gap = 3;
-    const limit = Math.max(24, width - 4);
+    const limit = Math.max(1, width - 4);
     let total = widths.reduce((sum, value) => sum + value, 0) + (widths.length - 1) * gap;
     while (total > limit && widths.some((value) => value > 6)) {
       const widest = widths.indexOf(Math.max(...widths));
       widths[widest] = (widths[widest] ?? 6) - 1;
       total = widths.reduce((sum, value) => sum + value, 0) + (widths.length - 1) * gap;
     }
-    const cell = (value: string, index: number, bold = false): string => {
-      const text = truncateWidth(value, widths[index] ?? 8);
-      const padded = padEndWidth(text, widths[index] ?? 8);
-      return bold ? style.bold(padded) : padded;
+    if (total > limit) {
+      // 列太多时逐字段展示，窄终端也能读完每个值。
+      for (const row of body.length ? body : [head.map(() => "")]) {
+        head.forEach((label, column) => {
+          pushWrapped(style.bold(label));
+          pushWrapped(row[column] ?? "", "    ");
+        });
+        push();
+      }
+      return;
+    }
+    const pushRow = (row: string[], bold = false): void => {
+      const cells = row.map((value, column) => wrapText(value, widths[column] ?? 8));
+      const height = Math.max(1, ...cells.map((cell) => cell.length));
+      for (let line = 0; line < height; line++) {
+        const pieces = cells.map((cell, column) => {
+          const padded = padEndWidth(cell[line] ?? "", widths[column] ?? 8);
+          return bold ? style.bold(padded) : padded;
+        });
+        push(("  " + pieces.join(style.dim(" │ "))).trimEnd());
+      }
     };
-    push("  " + head.map((value, index) => cell(value, index, true)).join(style.dim(" │ ")));
+    pushRow(head, true);
     push("  " + widths.map((value) => style.dim("─".repeat(value))).join(style.dim("─┼─")));
-    for (const row of body) push(("  " + row.map((value, index) => cell(value, index)).join(style.dim(" │ "))).trimEnd());
+    for (const row of body) pushRow(row);
   };
 
   let index = 0;
@@ -134,17 +196,19 @@ export function renderMarkdown(source: string, width: number): string {
 
     const fence = line.match(/^(```+|~~~+)\s*(\S*)/);
     if (fence) {
-      const marker = (fence[1] ?? "```").slice(0, 3);
+      const marker = fence[1] ?? "```";
+      const closingFence = new RegExp(`^${marker[0]}{${marker.length},}\\s*$`);
       const language = fence[2] ?? "";
       index++;
       const block: string[] = [];
-      while (index < lines.length && !(lines[index] ?? "").trim().startsWith(marker)) {
+      while (index < lines.length && !closingFence.test((lines[index] ?? "").trim())) {
         block.push(lines[index] ?? "");
         index++;
       }
       index++;
       if (language) push(style.dim(`  ${language}`));
-      for (const code of block) push(style.dim(`  │ ${truncateWidth(code, Math.max(20, width - 6))}`));
+      // 保留完整代码和空白，让终端自然换行；截断或插入换行都会损坏可复制的命令。
+      for (const code of block) push(style.dim(`  │ ${code}`));
       push("");
       continue;
     }
@@ -183,7 +247,7 @@ export function renderMarkdown(source: string, width: number): string {
                 ? style.brand
                 : style.dim;
       push("  " + style.dim("┌ ") + paint(label));
-      const body = renderMarkdown(inner.join("\n"), Math.max(16, width - 4));
+      const body = renderMarkdown(inner.join("\n"), Math.max(16, width - 4), options);
       for (const bodyLine of body.split("\n")) {
         push(bodyLine.trim() ? `  ${style.dim("│")} ${bodyLine.replace(/^ {1,2}/, "")}` : `  ${style.dim("│")}`);
       }
@@ -215,7 +279,7 @@ export function renderMarkdown(source: string, width: number): string {
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
     if (heading) {
       const level = (heading[1] ?? "#").length;
-      const text = inlineMarkdown((heading[2] ?? "").replace(/\s*#+\s*$/, ""));
+      const text = inlineMarkdown((heading[2] ?? "").replace(/\s*#+\s*$/, ""), options);
       push("");
       if (level === 1) {
         pushWrapped(style.bold(style.brand(text)));
@@ -238,7 +302,7 @@ export function renderMarkdown(source: string, width: number): string {
         parts.push((lines[index] ?? "").trim().replace(/^>\s?/, ""));
         index++;
       }
-      for (const wrapped of wrapText(inlineMarkdown(parts.join(" ")), Math.max(1, width - 4))) {
+      for (const wrapped of wrapText(inlineMarkdown(parts.join(" "), options), Math.max(1, width - 4))) {
         push(`${style.dim("  │")} ${wrapped}`);
       }
       push("");
@@ -250,7 +314,7 @@ export function renderMarkdown(source: string, width: number): string {
       const depth = Math.min(Math.floor((item[1] ?? "").length / 2), 4);
       const ordered = /^\d/.test(item[2] ?? "");
       const marker = ordered ? `${(item[2] ?? "").replace(/[.)]$/, "")}.` : "•";
-      pushListItem(`${"  ".repeat(depth)}${marker} `, inlineMarkdown(item[3] ?? ""));
+      pushListItem(`${"  ".repeat(depth)}${marker} `, inlineMarkdown(item[3] ?? "", options));
       index++;
       continue;
     }
@@ -270,7 +334,7 @@ export function renderMarkdown(source: string, width: number): string {
       buffer.push(currentLine);
       index++;
     }
-    pushWrapped(inlineMarkdown(buffer.join(" ")));
+    pushWrapped(inlineMarkdown(buffer.join(" "), options));
     push("");
   }
 

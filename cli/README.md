@@ -1,8 +1,10 @@
 # yuna CLI
 
-燕山大学大学生网络信息协会（YUNA）的命令行工具：在终端里看招新信息、文章、协会项目和授课计划，也能玩离线的数据包冒险。运行需要 Node.js 18.17 或更新版本。
+燕山大学大学生网络信息协会（YUNA）的命令行工具：在终端里看招新信息、文章、协会项目和授课计划，也能玩离线的数据包冒险。npm / npx 方式需要 Node.js 18.17 或更新版本；独立程序自带运行时，无需安装 Node.js。
 
 本文对应 0.3.0。用 `yuna --version` 查看当前安装版本；npm 安装命令获取最新已发布版本，本地构建方式见下文。
+
+官网安装与功能介绍：[www.yuna.team/cli](https://www.yuna.team/cli)。本分支另包含下文标注的**未发布改进**，发布前请从源码构建体验，npm 上的版本以实际发布记录为准。
 
 ## 使用
 
@@ -42,6 +44,40 @@ yuna play packet
 离线 `play` 命令不接受 `--base` / `--proxy`，也不读取站点或代理环境配置。
 
 未知参数、当前命令不支持的选项和冲突选项都会报错，例如 `yuna join --tag 运维`、`yuna posts --all -n 5`。成功退出码为 `0`，用法或接口错误为 `1`；错误写入 stderr。
+
+## 独立程序下载
+
+从 [GitHub Releases](https://github.com/liugu2023/yuna.team-new/releases) 的 CLI 发布记录下载与你的系统和架构对应的压缩包，先解压再运行其中的程序。Windows 选择 `windows-x64` 或 `windows-arm64`；macOS 的 Apple 芯片选择 `darwin-arm64`、Intel 芯片选择 `darwin-x64`；Linux 按设备架构选择 `linux-x64` 或 `linux-arm64`。实际可下载的版本与平台以发布记录为准。
+
+Windows 在解压目录打开 PowerShell，运行 `./yuna-windows-x64.exe --help`（ARM64 改为相应文件名）。macOS / Linux 先执行 `chmod +x ./程序文件名`，再执行 `./程序文件名 --help`。将程序更名为 `yuna`（Windows 为 `yuna.exe`）并加入 PATH 后，即可直接使用本文的 `yuna` 命令；否则将示例中的 `yuna` 替换为程序的实际路径。
+
+通过 npm 安装的版本可用 `npm i -g yuna-team@latest` 更新、`npm uninstall -g yuna-team` 卸载；独立程序通过重新下载、解压后替换更新，删除程序即可卸载。两种方式均不会自动删除本地文章快照和游戏成绩。
+
+## 未发布改进（从源码体验）
+
+以下功能已在当前源码实现，尚未代表 npm 或独立程序已经发布。先在仓库根目录运行 `npm run cli:build`：
+
+```bash
+node cli/bin/yuna.mjs posts Docker -n 5
+node cli/bin/yuna.mjs lesson --next
+node cli/bin/yuna.mjs doctor --json
+node cli/bin/yuna.mjs open cli --json
+```
+
+- **文章关键词搜索**：`posts [关键词]` 按标题、摘要、标签、作者和共同作者做不区分大小写的包含匹配，可与 `--tag` / `--kind` / `-n` / `--all` 组合；含空格的关键词加引号。搜索后 `read 1` 仍使用这次结果的编号快照。
+- **下一节课**：`lesson --next` 跨届次按北京时间寻找下一节待授课课程；可用 `--term` 限定届次，与 `--all`、`-n`、`--status` 不能同用。取消、完成、无有效日期或已开始的课程不入选；当天具体时间待定的课程保留，并排在当天已确定的未来时刻之后。没有匹配项时 JSON 的 `terms` 为空数组。
+- **课表时间**：普通输出展示起止时间和时区，JSON 另保留课次/届次 ID；没有时间时明确标注待定。旧数据继续可用。
+- **阅读完整性**：代码行保持完整，由终端自然折行；表格单元格折行，窄屏多列表格按字段显示。文章中的相对附件、图片与锚点链接转成完整网址；`read --json` 继续保留原始 Markdown。
+- **命令帮助**：各命令说明默认行为、参数含义与示例；`open --help` 列出页面别名，`open cli` 可打开官网介绍页。
+
+`doctor` 使用与普通命令相同的网络请求和重试策略，对 `/api/posts` 做一次小型查询，总时限 15 秒。报告包含 CLI / Node 版本、站点、实际直连或显式代理模式，以及连接和响应检查；区分 DNS、超时、连接拒绝、证书、HTTP 与响应格式错误。它不修改系统设置，不输出代理地址、凭据或服务端原始错误正文。
+
+```bash
+node cli/bin/yuna.mjs doctor
+node cli/bin/yuna.mjs doctor --proxy http://127.0.0.1:7890 --json
+```
+
+诊断通过返回 `0`，配置或接口检查失败返回 `1`；`doctor --json` 的诊断结果（包括检查失败）写入 stdout，并提供稳定的错误分类。参数语法错误仍沿用普通命令的 stderr 用法提示。
 
 ## 数据包冒险
 

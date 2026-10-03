@@ -73,6 +73,6 @@ export async function runRead(ctx: CommandContext): Promise<void> {
   out();
   out("  " + style.dim("─".repeat(Math.min(48, Math.max(8, ctx.width - 4)))));
   out();
-  out(renderMarkdown(markdown || post.excerpt || "（这篇还没有正文）", ctx.width));
+  out(renderMarkdown(markdown || post.excerpt || "（这篇还没有正文）", ctx.width, { pageUrl }));
   out();
 }

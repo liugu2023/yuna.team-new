@@ -1,16 +1,17 @@
 // yuna CLI 入口：命令表、帮助、统一错误处理。
 import { ApiError, YunaApi } from "./api.js";
 import { parseCli, UsageError } from "./args.js";
+import { runDoctor } from "./commands/doctor.js";
 import { runJoin } from "./commands/join.js";
 import { runLesson } from "./commands/lesson.js";
-import { runOpen } from "./commands/open.js";
+import { PAGE_PATHS, runOpen } from "./commands/open.js";
 import { runPlay } from "./commands/play.js";
 import { runPosts } from "./commands/posts.js";
 import { runProjects } from "./commands/projects.js";
 import { runRead } from "./commands/read.js";
 import type { CommandContext } from "./context.js";
 import { configureProxy, shutdownProxy } from "./net.js";
-import { style } from "./ui.js";
+import { style, wrapText } from "./ui.js";
 import { isTerminalOutputOwned } from "./terminal-errors.js";
 
 /** 兜底版本号；bin/yuna.mjs 会优先传 cli/package.json 里的版本。 */
@@ -19,33 +20,89 @@ export const VERSION = "0.3.0";
 interface CommandDefinition {
   summary: string;
   usage: string;
+  details?: string[];
+  examples?: string[];
   offline?: boolean;
-  run: (ctx: CommandContext) => Promise<void>;
+  run: (ctx: CommandContext) => Promise<void | number>;
 }
 
 const COMMANDS: Record<string, CommandDefinition> = {
-  join: { summary: "招新与加入信息", usage: "yuna join [--with curiosity]", run: runJoin },
+  join: {
+    summary: "招新与加入信息", usage: "yuna join [--with curiosity]", run: runJoin,
+    details: ["自动读取当前招新状态；结束后展示收官情况、公开课与咨询入口。", "--with curiosity 是一句终端里的问候，不会提交报名或更改线上数据。"],
+    examples: ["yuna join", "yuna join --json"],
+  },
   posts: {
     summary: "已发布文章列表",
-    usage: "yuna posts [-n 数量] [--tag 标签] [--kind article|knowledge] [--all]",
+    usage: "yuna posts [关键词] [-n 数量] [--tag 标签] [--kind article|knowledge] [--all]",
+    details: [
+      "默认显示最新 10 篇；关键词匹配标题、摘要、标签和作者，包含空格时加引号。",
+      "-n / --limit 指定篇数，自动跨页读取；--all 读取全部匹配文章，与 -n 不能同时使用。",
+      "--tag 按标签包含匹配；--kind 限定 article（文章）或 knowledge（本站资料）。",
+      "每次查询保存本站的编号快照，包括 --json；随后用 yuna read 1 阅读本次列表第一篇。",
+    ],
+    examples: ["yuna posts Docker -n 5", "yuna posts --tag 运维 --all", "yuna posts --json"],
     run: runPosts,
   },
-  read: { summary: "在终端读一篇文章", usage: "yuna read <编号|slug> [--tag 标签] [--kind article|knowledge] [--slug] [--web]", run: runRead },
+  read: {
+    summary: "在终端读一篇文章", usage: "yuna read <编号|slug> [--tag 标签] [--kind article|knowledge] [--slug] [--web]", run: runRead,
+    details: [
+      "编号对应本站最近一次 posts 列表；第一次使用编号前先运行 yuna posts。",
+      "显式 --tag / --kind 会查询当前筛选结果中的编号，不使用或覆盖上次列表快照。",
+      "纯数字 slug 加 --slug；按 slug 阅读时不能同时传入 --tag / --kind。",
+      "--web 用浏览器打开；--web --json 只输出地址。--json 保留文章信息与完整 Markdown 原文。",
+    ],
+    examples: ["yuna read 1", "yuna read 2026 --slug", "yuna read 1 --web --json"],
+  },
   projects: {
     summary: "协会项目目录",
     usage: "yuna projects [关键词] [--network public|internal|unspecified] [--status planning|building|maintaining|archived] [--tag 标签]",
+    details: [
+      "默认列出全部项目；关键词匹配名称、摘要、分类、维护者、访问范围与标签。",
+      "--network：public 公网、internal 校园内网、unspecified 未标注。",
+      "--status：planning 规划中、building 建设中、maintaining 维护中、archived 已归档。",
+      "--tag 按标签包含匹配；多个筛选条件同时满足才会显示。",
+    ],
+    examples: ["yuna projects --network public", "yuna projects 网站 --status maintaining"],
     run: runProjects,
   },
   lesson: {
     summary: "授课计划",
-    usage: "yuna lesson [--term 关键词] [--all] [-n 数量] [--status planned|completed|cancelled]",
+    usage: "yuna lesson [--term 关键词] [--all] [-n 数量] [--status planned|completed|cancelled] [--next]",
+    details: [
+      "默认显示后台排序的最新届次与全部课次，时间按北京时间展示；缺时间时明确标注待定。",
+      "--term 匹配届次名称或说明；--all 展示全部届次；-n / --limit 限制每届显示课次数。",
+      "--status：planned 待授课、completed 已完成、cancelled 已取消。",
+      "--next 跨届次找下一节待授课课程，可用 --term 限定届次；不能与 --all、-n 或 --status 同用。",
+      "下一节课排除无日期和已开始的课；今天时间待定的课仍会显示，并注明时间待定。",
+    ],
+    examples: ["yuna lesson --next", "yuna lesson --term 2026", "yuna lesson --all --status completed"],
     run: runLesson,
   },
-  open: { summary: "在浏览器打开页面", usage: "yuna open <页面|路径|地址>", run: runOpen },
+  open: {
+    summary: "在浏览器打开页面", usage: "yuna open <页面|路径|地址>", run: runOpen,
+    details: [
+      `页面名：${Object.keys(PAGE_PATHS).join(" / ")}。`,
+      "post:<slug> 打开文章，page:<名字> 打开固定页面；也接受以 / 开头的路径和完整 HTTP(S) 地址。",
+      "--json 只输出地址，不启动浏览器；相对路径与页面名使用 --base 指定的站点。",
+    ],
+    examples: ["yuna open cli", "yuna open post:hello-yuna", "yuna open /projects --json"],
+  },
+  doctor: {
+    summary: "检查 CLI 配置与站点连接", usage: "yuna doctor [--json] [--base 地址] [--proxy 地址]", run: runDoctor,
+    details: [
+      "显示 CLI 与运行时版本、目标站点、实际直连或显式代理模式，并检查公开文章接口。",
+      "沿用普通命令的请求和重试策略，单次 API 检查总时限 15 秒。",
+      "--json 输出可分享的诊断报告；不输出代理凭据，不修改 DNS、网卡或系统代理。",
+      "全部通过返回 0，配置或连接检查失败返回 1。",
+    ],
+    examples: ["yuna doctor", "yuna doctor --proxy http://127.0.0.1:7890 --json"],
+  },
   play: {
     summary: "离线小游戏：数据包冒险",
     usage: "yuna play packet [--seed 地图名字] [--json]",
     offline: true,
+    examples: ["yuna play packet", "yuna play packet --seed yuna", "yuna play packet --seed yuna --json"],
     run: runPlay,
   },
 };
@@ -112,8 +169,12 @@ function printHelp(version: string, stream: NodeJS.WriteStream = process.stdout)
     `    ${style.dim("$")} yuna read hello-yuna`,
     `    ${style.dim("$")} yuna projects --network public`,
     `    ${style.dim("$")} yuna lesson --term 2026`,
+    `    ${style.dim("$")} yuna lesson --next`,
+    `    ${style.dim("$")} yuna doctor`,
     `    ${style.dim("$")} yuna open projects`,
     `    ${style.dim("$")} yuna play packet`,
+    "",
+    "  安装与使用说明：https://www.yuna.team/cli",
     "",
   ];
   stream.write(lines.join("\n") + "\n");
@@ -132,7 +193,8 @@ function printCommandHelp(name: string, version: string): void {
       "",
       `  ${style.bold("用法")}   ${command.usage}`,
       "",
-      ...(name === "read" ? ["  编号对应本站最近一次 posts 列表；显式 --tag / --kind 则查询当前筛选结果。", "  纯数字 slug 加 --slug；--web --json 只输出地址，不启动浏览器。", ""] : []),
+      ...(command.details ?? []).flatMap((line) => wrapText(line, terminalWidth(), "  ")),
+      ...(command.details?.length ? [""] : []),
       ...(name === "play" ? [
         "  你是数据包 []。先经过两个 R 路由（打卡点），再到 G 服务器（终点）。",
         "  TTL（体力）每步减 1，遇到 ~~ 链路拥塞时减 3；停着思考和撞墙不扣。",
@@ -151,6 +213,9 @@ function printCommandHelp(name: string, version: string): void {
         "",
         `  ${style.dim("可用通用参数：--json、-h/--help、-v/--version；不接受 --base 或 --proxy。")}`,
       ] : [`  ${style.dim("全局参数同样可用：--json、--base、--proxy、-h/--help、-v/--version")}`]),
+      "",
+      `  ${style.bold("示例")}`,
+      ...(command.examples ?? []).map((example) => `    ${style.dim("$")} ${example}`),
       "",
     ].join("\n") + "\n",
   );
@@ -225,12 +290,25 @@ export async function main(argv: string[], options: MainOptions = {}): Promise<n
       },
     };
 
-    if (!command.offline) await configureProxy(parsed.flags.proxy ?? options.proxy);
+    const proxy = parsed.flags.proxy ?? options.proxy;
+    if (name === "doctor") {
+      let initializationError: unknown;
+      try { await configureProxy(proxy); } catch (error) { initializationError = error; }
+      return await runDoctor(ctx, { version, proxy: proxy !== undefined, initializationError });
+    }
+    if (!command.offline) await configureProxy(proxy);
 
-    await command.run(ctx);
+    const result = await command.run(ctx);
+    if (typeof result === "number") return result;
     // 终端会话收到 Ctrl+C / 信号时保留其退出码，避免启动器覆盖为成功。
     return command.offline && typeof process.exitCode === "number" ? process.exitCode : 0;
   } catch (error) {
+    if (name === "doctor") {
+      const message = "无法初始化诊断，请检查 --base 站点地址与 CLI 安装。";
+      if (parsed.flags.json) process.stdout.write(JSON.stringify({ ok: false, version, error: { code: "CONFIGURATION_ERROR", message } }, null, 2) + "\n");
+      else process.stderr.write(`${message}\n`);
+      return 1;
+    }
     return fail(error);
   } finally {
     if (!command.offline) await shutdownProxy();

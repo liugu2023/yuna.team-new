@@ -14,6 +14,7 @@ export interface CliFlags {
   version: boolean;
   json: boolean;
   all: boolean;
+  next: boolean;
   web: boolean;
   slug?: boolean;
   with: string[];
@@ -38,6 +39,7 @@ const OPTIONS = {
   version: { type: "boolean", short: "v" },
   json: { type: "boolean" },
   all: { type: "boolean" },
+  next: { type: "boolean" },
   web: { type: "boolean" },
   slug: { type: "boolean" },
   with: { type: "string", multiple: true },
@@ -56,7 +58,7 @@ const GLOBAL_OPTIONS = ["help", "version", "json", "base", "proxy"];
 const COMMAND_OPTIONS: Record<string, string[]> = {
   join: ["with"], posts: ["limit", "tag", "kind", "all"],
   read: ["web", "slug", "tag", "kind"], projects: ["network", "status", "tag"],
-  lesson: ["term", "all", "limit", "status"], open: [], play: ["seed"],
+  lesson: ["term", "all", "limit", "status", "next"], open: [], play: ["seed"], doctor: [],
 };
 
 export function parseCli(argv: string[]): ParsedCli {
@@ -78,10 +80,13 @@ export function parseCli(argv: string[]): ParsedCli {
       if (!values.help && !values.version) {
         const count = positionals.length - 1;
         const required = command === "read" || command === "open" || command === "play";
-        const maximum = required || command === "projects" ? 1 : 0;
+        const maximum = required || command === "projects" || command === "posts" ? 1 : 0;
         if (count > maximum) throw new UsageError(`${command} 收到了多余的位置参数；包含空格的关键词或地址请加引号。`);
         if (required && count === 0) throw new UsageError(`请提供${command === "read" ? "文章编号或 slug" : command === "play" ? "小游戏名称，例如 yuna play packet" : "要打开的页面或地址"}。用 yuna ${command} --help 查看用法。`);
         if (command === "posts" && values.all && values.limit !== undefined) throw new UsageError("posts 的 --all 和 -n / --limit 不能同时使用。");
+        if (command === "lesson" && values.next && (values.all || values.limit !== undefined || values.status !== undefined)) {
+          throw new UsageError("lesson 的 --next 不能与 --all、-n / --limit 或 --status 同时使用；可用 --term 限定届次。");
+        }
       }
     }
     return {
@@ -91,6 +96,7 @@ export function parseCli(argv: string[]): ParsedCli {
         version: Boolean(values.version),
         json: Boolean(values.json),
         all: Boolean(values.all),
+        next: Boolean(values.next),
         web: Boolean(values.web),
         slug: Boolean(values.slug),
         with: values.with ?? [],
