@@ -9,12 +9,15 @@ npm ci
 npm run cli:typecheck
 npm run cli:test
 node cli/bin/yuna.mjs play packet --seed yuna --json
+node scripts/smoke-cli-binary.mjs --node cli/bin/yuna.mjs
 npm run cli:release:check -- cli-v0.3.0
 ```
 
 `cli:test` 先编译，再执行回归测试，覆盖本地模拟 API、分页、筛选编号、本地缓存、招新开关、课件链接、小游戏规则与成绩保存、终端刷新和异常收尾。`cli:release:check` 检查包版本、二进制兜底版本、tag 以及实际 npm 文件清单。
 
 `play packet --seed yuna --json` 是无需交互终端的离线冒烟检查：输出应包含 `game: "packet"`、`seed: "yuna"` 和 `status: "playing"`，不访问网站或代理，也不写成绩文件。
+
+`smoke-cli-binary.mjs` 对版本、帮助、`open cli --json`、离线游戏、未知参数及本地模拟 API 做统一检查，覆盖文章分页、编号快照、正文链接和课表时间。它只启动本机临时 HTTP 服务，使用独立临时缓存并在结束时清理，不打开浏览器、不请求线上站点。`--node` 检查已编译源码入口；检查独立可执行文件用 `--binary <文件路径>`，检查当前系统对应的完整发布压缩包和 SHA256 校验和用 `--artifacts <目录>`。
 
 包中需要包含 `package.json`、`bin/yuna.mjs`、编译后的 `dist/`、`README.md` 和 `LICENSE`；源码、测试、配置、开发说明和本地数据不应进入包。检查按必要文件与排除项判断，不依赖固定文件数量。
 
@@ -49,12 +52,12 @@ npm uninstall -g yuna-team
 | 工作流 | 触发 | 行为 |
 | --- | --- | --- |
 | `.github/workflows/ci.yml` | 分支推送、PR、手动 | 网站检查；Windows / Linux 上的 CLI 检查与回归测试，以及最低 Node 版本验证 |
-| `.github/workflows/cli.yml` | 推送 `cli-v*` tag | 检查、npm 发布、六平台二进制构建、GitHub Release |
-| `.github/workflows/cli.yml` | Actions 手动运行 | 检查与二进制构建，保存 `yuna-cli-binaries` artifact；不发布 npm 或创建 Release |
+| `.github/workflows/cli.yml` | 推送 `cli-v*` tag | 检查、六平台构建、三系统原生产物验证，通过后发布 npm 与 GitHub Release |
+| `.github/workflows/cli.yml` | Actions 手动运行 | 检查、构建与三系统产物验证，通过后保存 `yuna-cli-binaries` artifact；不发布 npm 或创建 Release |
 
-想先看发布产物，可在 Actions → **CLI 发版** → **Run workflow** 选择分支。成功后从该次运行的 Artifacts 下载压缩包和 `SHA256SUMS.txt`。
+想先看发布产物，可在 Actions → **CLI 发版** → **Run workflow** 选择分支。成功后从该次运行的 `yuna-cli-binaries` Artifact 下载压缩包和 `SHA256SUMS.txt`。`yuna-cli-candidates` 是构建阶段暂存的待验证产物，保留 7 天；其存在不代表验证通过。
 
-二进制覆盖 Windows、macOS、Linux 的 x64 与 arm64。CI 会运行 Linux x64 产物的冒烟检查；其他平台产物由交叉编译生成，运行验证需要对应平台。二进制内置运行时，用户无需另装 Node。
+二进制覆盖 Windows、macOS、Linux 的 x64 与 arm64。构建任务先打包并计算 SHA256，再把同一批压缩包交给 Windows、macOS 和 Linux 原生 runner：冒烟脚本按 runner 的 `process.arch` 选择对应产物，验证校验和后解压运行，不重新编译。Windows/Linux 常规 runner 验证 x64；macOS 验证 `macos-latest` runner 当次提供的原生架构，日志会打印精确平台与归档名。Windows arm64、Linux arm64 和 macOS 的另一个架构仍只完成交叉编译，没有对应的运行验证；三系统冒烟也不代替交互终端的人工验收。二进制内置运行时，用户无需另装 Node。
 
 ## 发布认证
 
@@ -105,7 +108,7 @@ git push --atomic origin master cli-v0.3.0
 
 若本地 tag 已创建，跳过 `git tag`，可用 `git show --no-patch cli-v0.3.0` 检查其提交。`--atomic` 会一起推送分支与指定 tag，避免只更新一部分；它不会推送其他本地 tag。
 
-推送 tag 会实际触发 npm 发布和 GitHub Release。正常情况下，npm 发布成功后才继续二进制构建；该版本已存在时跳过 npm 发布，继续生成 Release 产物。npm 已发布版本不能覆盖，代码有变化时应使用新版本号。版本说明见 [CHANGELOG.md](CHANGELOG.md)。
+推送 tag 会实际触发 npm 发布和 GitHub Release。六平台构建以及三系统原生产物验证全部成功后才发布 npm；npm 成功后才创建或更新 GitHub Release，上传刚才验证过的同一批压缩包。该版本已存在时跳过 npm 发布，继续生成 Release。任一冒烟任务失败都阻止 npm 和 Release。npm 已发布版本不能覆盖，代码有变化时应使用新版本号。版本说明见 [CHANGELOG.md](CHANGELOG.md)。
 
 若选择手动发布 npm 包，在已登录且有发布权限的本机执行：
 
@@ -141,7 +144,7 @@ npx -y yuna-team@0.3.0 play packet --seed yuna --json
 | npm 发布报 401 / 403 | 检查 token 有效期、`yuna-team` 写权限或 npm Trusted Publisher 配置 |
 | 自检报 tag 不一致 | tag 必须是 `cli-v` 加 `cli/package.json` 的完整版本号 |
 | 打包缺少编译文件 | 检查 `prepack` 是否被 `--ignore-scripts` 跳过；先运行 `npm run cli:build` |
-| Release 没有生成 | 手动运行只留 artifact；tag 发布需通过检查与 npm 发布阶段，Release job 需要 `contents: write` |
+| Release 没有生成 | 手动运行只留 artifact；tag 发布需通过检查、六平台构建、三系统产物验证与 npm 发布阶段，Release job 需要 `contents: write` |
 | 全局安装后找不到 `yuna` | 用 `npm prefix -g` 检查全局安装前缀，并确认对应命令目录在 PATH 中 |
 | `npx` 版本不符合预期 | 显式使用 `yuna-team@0.3.0` 或 `yuna-team@latest`，`-y` 不负责刷新缓存 |
 

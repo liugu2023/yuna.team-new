@@ -72,7 +72,7 @@ try {
   const files = new Set(packed.files.map((file) => file.path.replaceAll("\\", "/")));
   fileCount = files.size;
   for (const required of ["package.json", "bin/yuna.mjs", "dist/index.js", "README.md", "LICENSE",
-    "dist/commands/play.js", "dist/terminal-errors.js", "dist/games/packet-engine.js",
+    "dist/commands/play.js", "dist/commands/doctor.js", "dist/terminal-errors.js", "dist/games/packet-engine.js",
     "dist/games/packet-controller.js", "dist/games/packet-renderer.js", "dist/games/packet-records.js",
     "dist/games/packet-review.js", "dist/games/terminal-session.js"]) {
     if (!files.has(required)) problems.push(`npm 包缺少必要文件：${required}。请先运行 npm run cli:build。`);

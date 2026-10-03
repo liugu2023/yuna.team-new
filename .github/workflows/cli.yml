@@ -1,7 +1,7 @@
 # yuna CLI 的发版流水线。
-#   打 tag cli-vX.Y.Z 后：类型检查 → 发布到 npm → 编译六个平台单文件二进制 → 建 GitHub Release
+#   打 tag cli-vX.Y.Z 后：检查 → 六平台二进制 → 三系统原生产物验证 → npm → GitHub Release
 #   npm 使用仓库 secret NPM_TOKEN，或配置 trusted publishing（OIDC）。
-#   也可以手动触发（workflow_dispatch），此时只跑检查与二进制编译，不会发布或建 Release。
+#   也可以手动触发（workflow_dispatch），此时只跑检查、编译与产物验证，不会发布或建 Release。
 #
 # 刻意不在这里写 paths 过滤：GitHub 对 tag 推送不评估路径过滤，把 branches/paths 和 tags 写在同一个
 # push 触发器里容易踩坑，所以这个 workflow 只由 tag 驱动；平时的检查见 ci.yml。
@@ -38,7 +38,7 @@ jobs:
 
   publish:
     name: 发布到 npm
-    needs: check
+    needs: binary-smoke
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/cli-v')
     runs-on: ubuntu-latest
     permissions:
@@ -109,17 +109,9 @@ jobs:
           npm publish
 
   binaries:
-    name: 单文件二进制与 Release
-    needs: [check, publish]
-    # 手动构建会跳过 publish；显式状态条件避免依赖跳过导致整个 job 被跳过。
-    # tag 构建仍须发布成功，取消或检查失败时不继续构建。
-    if: >-
-      ${{ always() && !cancelled() && needs.check.result == 'success' &&
-          (needs.publish.result == 'success' ||
-           (github.event_name == 'workflow_dispatch' && needs.publish.result == 'skipped')) }}
+    name: 编译六平台待验证产物
+    needs: check
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # 建 Release、上传资产
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -144,19 +136,6 @@ jobs:
           bun build --compile --target=bun-linux-x64    --outfile dist/yuna-linux-x64     cli/bin/yuna.mjs
           bun build --compile --target=bun-linux-arm64  --outfile dist/yuna-linux-arm64   cli/bin/yuna.mjs
           ls -lh dist
-      - name: 用本机平台产物冒烟（Linux runner 上跑 linux-x64）
-        run: |
-          set -euo pipefail
-          chmod +x dist/yuna-linux-x64
-          ./dist/yuna-linux-x64 --version
-          ./dist/yuna-linux-x64 --help > /dev/null
-          ./dist/yuna-linux-x64 open home --base https://example.invalid --json > dist/smoke-open.json
-          node --input-type=module -e 'import fs from "node:fs"; import assert from "node:assert/strict"; const result = JSON.parse(fs.readFileSync("dist/smoke-open.json", "utf8")); assert.equal(result.target, "home"); assert.equal(result.url, "https://example.invalid/");'
-          ./dist/yuna-linux-x64 play packet --seed yuna --json > dist/smoke-packet.json
-          node --input-type=module -e 'import fs from "node:fs"; import assert from "node:assert/strict"; const result = JSON.parse(fs.readFileSync("dist/smoke-packet.json", "utf8")); assert.equal(result.game, "packet"); assert.equal(result.seed, "yuna"); assert.equal(result.status, "playing"); assert.equal(result.moves, 0); assert.equal(result.grid[result.position.y][result.position.x], "S");'
-          if ./dist/yuna-linux-x64 posts --nope; then
-            echo "未知参数本应返回非 0"; exit 1
-          fi
       - name: 打包并算校验和（82MB → zip 约 39MB）
         run: |
           set -euo pipefail
@@ -169,6 +148,56 @@ jobs:
           tar -czf yuna-linux-arm64.tar.gz yuna-linux-arm64
           sha256sum yuna-*.zip yuna-*.tar.gz > SHA256SUMS.txt
           cat SHA256SUMS.txt
+      - name: 保存待验证压缩包（后续任务使用同一份产物）
+        uses: actions/upload-artifact@v4
+        with:
+          name: yuna-cli-candidates
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/SHA256SUMS.txt
+
+  binary-smoke:
+    name: 原生产物验证 (${{ matrix.os }})
+    needs: binaries
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: yuna-cli-candidates
+          path: candidate-binaries
+      # 根据 runner 的原生架构选择压缩包，校验 SHA256 后解压并运行，绝不重新编译。
+      - name: 版本、帮助、离线命令与本地模拟 API 冒烟
+        run: node scripts/smoke-cli-binary.mjs --artifacts candidate-binaries
+
+  release:
+    name: 保存已验证产物与 GitHub Release
+    needs: [binary-smoke, publish]
+    # 手动构建不发布 npm，但验证通过后仍提供最终 artifact。
+    if: >-
+      ${{ always() && !cancelled() && needs.binary-smoke.result == 'success' &&
+          (needs.publish.result == 'success' ||
+           (github.event_name == 'workflow_dispatch' && needs.publish.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: yuna-cli-candidates
+          path: dist
       - name: 创建或更新 Release 资产（仅 tag 触发时）
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/cli-v')
         env:
@@ -189,6 +218,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: yuna-cli-binaries
+          compression-level: 0
+          if-no-files-found: error
           path: |
             dist/*.zip
             dist/*.tar.gz
