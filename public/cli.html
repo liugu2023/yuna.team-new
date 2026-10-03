@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YUNA CLI · 把 YUNA 带进终端</title>
+  <meta name="description" content="用 YUNA CLI 在终端读文章、查课表、发现协会项目，也玩一局离线数据包冒险。查看 npm 安装、Windows / macOS / Linux 下载方式与常用命令。" />
+  <meta property="og:site_name" content="YUNA.BLOG" />
+  <meta property="og:title" content="YUNA CLI · 把 YUNA 带进终端" />
+  <meta property="og:description" content="读文章、查课表、发现协会项目，也玩一局离线数据包冒险。从一条命令开始。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.yuna.team/cli" />
+  <meta property="og:image" content="https://www.yuna.team/images/og-image.png" />
+  <meta name="theme-color" content="#f7f9fc" />
+  <link rel="canonical" href="https://www.yuna.team/cli" />
+  <link rel="icon" href="/images/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles/tokens.css" />
+  <link rel="stylesheet" href="/styles/base.css" />
+  <link rel="stylesheet" href="/styles/components.css" />
+  <link rel="stylesheet" href="/styles/layout.css" />
+  <link rel="stylesheet" href="/styles/fx.css" />
+  <link rel="stylesheet" href="/styles/pages/cli.css" />
+  <script>document.documentElement.classList.add("js");</script>
+</head>
+<body class="page-cli">
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="/" aria-label="返回 YUNA.BLOG 首页"><img src="/images/logo.svg" alt="" /><span>YUNA.BLOG</span></a>
+      <nav class="nav" aria-label="站点导航">
+        <a href="/">首页</a>
+        <a href="/articles.html">文章列表</a>
+        <a href="https://docs.yuna.team/" target="_blank" rel="noopener">知识库</a>
+        <a href="/lesson-plan.html">授课计划</a>
+        <a href="/projects.html">协会项目</a>
+        <a href="/team.html">关于协会</a>
+        <a class="nav-cta" href="/join.html">加入我们</a>
+        <span data-user-nav data-login-label="后台入口"><a href="/admin-login.html">后台入口</a></span>
+      </nav>
+    </div>
+  </header>
+
+  <main id="content">
+    <div class="cli-hero-wrap">
+      <section class="shell cli-hero" aria-labelledby="cli-title">
+        <div class="cli-hero-copy">
+          <p class="eyebrow">YUNA / Command line</p>
+          <h1 id="cli-title">把 YUNA<br />带进<span class="cli-title-accent">终端。</span></h1>
+          <p class="cli-hero-lead">读一篇文章，查下一次相聚的课表。<br />或者，带一枚数据包穿过网络。</p>
+          <p class="cli-hero-description">燕山大学大学生网络信息协会的命令行工具。<br />从日常学习到课间的一局小游戏，一条命令就能开始。</p>
+          <div class="cli-command" data-cli-command>
+            <div class="cli-command-line"><span class="cli-prompt" aria-hidden="true">$</span><code id="cli-try-command">npx -y yuna-team@latest --help</code><button class="cli-copy" type="button" data-cli-copy="cli-try-command" aria-label="复制立即体验命令" hidden>复制</button></div>
+            <p class="cli-copy-status" data-cli-copy-status role="status" aria-live="polite"></p>
+          </div>
+          <p class="cli-command-note">已安装 Node.js？复制到终端，先看看能做什么。</p>
+          <div class="hero-actions">
+            <a class="btn primary" href="#install">安装与下载<span class="arrow" aria-hidden="true"></span></a>
+            <a class="btn secondary" href="#commands">浏览命令</a>
+          </div>
+        </div>
+        <figure class="cli-terminal cli-hero-terminal" aria-labelledby="cli-terminal-caption">
+          <div class="cli-terminal-bar"><span class="cli-terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>yuna — terminal</span><span class="cli-terminal-mark" aria-hidden="true">⌘</span></div>
+          <div class="cli-terminal-content">
+            <p class="cli-terminal-input"><span aria-hidden="true">❯</span> yuna --help</p>
+            <p class="cli-terminal-brand">yuna<span> / 从终端出发</span></p>
+            <dl class="cli-terminal-commands">
+              <div><dt>join</dt><dd>招新与加入信息</dd></div>
+              <div><dt>posts</dt><dd>找到想读的文章</dd></div>
+              <div><dt>read</dt><dd>接着读下去</dd></div>
+              <div><dt>projects</dt><dd>发现协会项目</dd></div>
+              <div><dt>lesson</dt><dd>看看这学期学什么</dd></div>
+              <div><dt>open</dt><dd>在浏览器继续探索</dd></div>
+              <div><dt>play</dt><dd>来一局数据包冒险</dd></div>
+            </dl>
+            <p class="cli-terminal-input cli-terminal-last"><span aria-hidden="true">❯</span> <span class="cli-cursor" aria-hidden="true"></span></p>
+          </div>
+          <figcaption id="cli-terminal-caption">命令概览 · 界面示意</figcaption>
+        </figure>
+      </section>
+      <div class="shell">
+        <div class="cli-highlights" aria-label="CLI 特点">
+          <p><strong>与官网同步</strong><span>公开文章、项目与授课计划</span></p>
+          <p><strong>按你的习惯使用</strong><span>终端阅读，也支持 JSON 输出</span></p>
+          <p><strong>留一点好玩</strong><span>完全离线的网络主题小游戏</span></p>
+        </div>
+      </div>
+    </div>
+
+    <section class="shell cli-section" id="install" aria-labelledby="cli-install-title">
+      <div class="section-head"><div><p class="eyebrow">Get started</p><h2 id="cli-install-title">选一种方式，开始使用。</h2></div><a class="arrow-link" href="https://github.com/liugu2023/yuna.team-new/tree/master/cli" target="_blank" rel="noopener">完整使用文档<span class="arrow" aria-hidden="true"></span></a></div>
+      <div class="cli-install-grid">
+        <article class="cli-install-option">
+          <p class="cli-step">01 / npm</p>
+          <h3>已经有 Node.js</h3>
+          <p>需要 Node.js 18.17 或更新版本。安装一次，以后在任意目录都能使用 <code>yuna</code>。</p>
+          <ol class="cli-install-steps">
+            <li>
+              <h4>安装 CLI</h4>
+              <p>在终端中运行，获取最新发布版本。</p>
+              <div class="cli-command" data-cli-command>
+                <div class="cli-command-line"><span class="cli-prompt" aria-hidden="true">$</span><code id="cli-install-command">npm i -g yuna-team@latest</code><button class="cli-copy" type="button" data-cli-copy="cli-install-command" aria-label="复制 npm 安装命令" hidden>复制</button></div>
+                <p class="cli-copy-status" data-cli-copy-status role="status" aria-live="polite"></p>
+              </div>
+            </li>
+            <li>
+              <h4>确认安装成功</h4>
+              <p>看到版本号，就可以开始使用了。</p>
+              <div class="cli-command" data-cli-command>
+                <div class="cli-command-line"><span class="cli-prompt" aria-hidden="true">$</span><code id="cli-version-command">yuna --version</code><button class="cli-copy" type="button" data-cli-copy="cli-version-command" aria-label="复制版本检查命令" hidden>复制</button></div>
+                <p class="cli-copy-status" data-cli-copy-status role="status" aria-live="polite"></p>
+              </div>
+            </li>
+            <li>
+              <h4>读点新内容</h4>
+              <p>看看最近的五篇文章，再用 <code>yuna read 1</code> 阅读第一篇。</p>
+              <div class="cli-command" data-cli-command>
+                <div class="cli-command-line"><span class="cli-prompt" aria-hidden="true">$</span><code id="cli-first-posts-command">yuna posts -n 5</code><button class="cli-copy" type="button" data-cli-copy="cli-first-posts-command" aria-label="复制文章列表命令" hidden>复制</button></div>
+                <p class="cli-copy-status" data-cli-copy-status role="status" aria-live="polite"></p>
+              </div>
+            </li>
+          </ol>
+          <details class="cli-install-help">
+            <summary>之后如何更新或卸载？</summary>
+            <p>更新时再次运行上面的安装命令。卸载使用 <code>npm uninstall -g yuna-team</code>，本地游戏成绩和文章快照会保留。</p>
+          </details>
+          <p class="cli-install-note">只想临时体验？页面顶部的 <code>npx</code> 命令无需全局安装。</p>
+          <a class="arrow-link" href="https://www.npmjs.com/package/yuna-team" target="_blank" rel="noopener">在 npm 查看软件包<span class="arrow" aria-hidden="true"></span></a>
+        </article>
+        <article class="cli-install-option">
+          <p class="cli-step">02 / Standalone</p>
+          <h3>直接下载独立程序</h3>
+          <p>无需安装 Node.js。从 GitHub Releases 的 Assets 下载对应压缩包，解压后在该目录打开终端。六种下载文件与程序名称如下：</p>
+          <dl class="cli-platforms">
+            <div><dt>Windows<span>x64</span></dt><dd><span>下载 <code>yuna-windows-x64.zip</code></span><span>运行 <code>yuna-windows-x64.exe</code></span></dd></div>
+            <div><dt>Windows<span>ARM64</span></dt><dd><span>下载 <code>yuna-windows-arm64.zip</code></span><span>运行 <code>yuna-windows-arm64.exe</code></span></dd></div>
+            <div><dt>macOS<span>Intel · x64</span></dt><dd><span>下载 <code>yuna-darwin-x64.tar.gz</code></span><span>运行 <code>yuna-darwin-x64</code></span></dd></div>
+            <div><dt>macOS<span>Apple · ARM64</span></dt><dd><span>下载 <code>yuna-darwin-arm64.tar.gz</code></span><span>运行 <code>yuna-darwin-arm64</code></span></dd></div>
+            <div><dt>Linux<span>x64</span></dt><dd><span>下载 <code>yuna-linux-x64.tar.gz</code></span><span>运行 <code>yuna-linux-x64</code></span></dd></div>
+            <div><dt>Linux<span>ARM64</span></dt><dd><span>下载 <code>yuna-linux-arm64.tar.gz</code></span><span>运行 <code>yuna-linux-arm64</code></span></dd></div>
+          </dl>
+          <details class="cli-run-examples">
+            <summary>查看各平台运行命令</summary>
+            <p>先解压，再选择与你下载的程序对应的一组命令执行。</p>
+            <dl>
+              <div><dt>Windows x64 · PowerShell</dt><dd><code>.\yuna-windows-x64.exe --help</code></dd></div>
+              <div><dt>Windows ARM64 · PowerShell</dt><dd><code>.\yuna-windows-arm64.exe --help</code></dd></div>
+              <div><dt>macOS Intel · x64</dt><dd><code>chmod +x ./yuna-darwin-x64<br />./yuna-darwin-x64 --help</code></dd></div>
+              <div><dt>macOS Apple 芯片 · ARM64</dt><dd><code>chmod +x ./yuna-darwin-arm64<br />./yuna-darwin-arm64 --help</code></dd></div>
+              <div><dt>Linux x64</dt><dd><code>chmod +x ./yuna-linux-x64<br />./yuna-linux-x64 --help</code></dd></div>
+              <div><dt>Linux ARM64</dt><dd><code>chmod +x ./yuna-linux-arm64<br />./yuna-linux-arm64 --help</code></dd></div>
+            </dl>
+          </details>
+          <p class="cli-install-note">macOS 的下载文件使用 <code>darwin</code> 命名。只有 Windows 程序带 <code>.exe</code>；macOS / Linux 程序没有扩展名。若拿到的已是程序文件，可直接使用上面的运行命令。</p>
+          <p class="cli-install-note">要直接使用下方的 <code>yuna</code> 示例，请将程序重命名为 <code>yuna.exe</code>（Windows）或 <code>yuna</code>，并将所在目录加入 PATH；也可以把示例中的 <code>yuna</code> 换成解压后程序的相对路径。</p>
+          <a class="btn secondary" href="https://github.com/liugu2023/yuna.team-new/releases" target="_blank" rel="noopener">打开 GitHub Releases<span class="arrow" aria-hidden="true"></span></a>
+        </article>
+      </div>
+    </section>
+
+    <section class="shell cli-section" id="commands" aria-labelledby="cli-commands-title">
+      <div class="section-head"><div><p class="eyebrow">Everyday commands</p><h2 id="cli-commands-title">常用命令，熟悉的 YUNA。</h2></div><p class="cli-section-aside">安装后即可使用。<br /><code>yuna &lt;命令&gt; --help</code> 查看详细用法。</p></div>
+      <div class="cli-command-table-wrap" tabindex="0" role="region" aria-label="常用命令速查，可横向滚动">
+        <table class="cli-command-table">
+          <thead><tr><th scope="col">想做什么</th><th scope="col">试试这条命令</th><th scope="col">使用提示</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">了解招新</th><td><code>yuna join</code></td><td>查看加入信息；招新结束后显示收官与后续参与入口。</td></tr>
+            <tr><th scope="row">找文章</th><td><code>yuna posts -n 5 --tag 运维</code></td><td>按标签筛选，默认显示最近 10 篇，支持文章与资料分类。</td></tr>
+            <tr><th scope="row">读一篇</th><td><code>yuna read 1</code></td><td>先运行 <code>posts</code>，再按列表编号阅读；也可以直接输入文章 slug。</td></tr>
+            <tr><th scope="row">发现项目</th><td><code>yuna projects --network public</code></td><td>查看公网项目；支持关键词、进展状态与标签筛选。</td></tr>
+            <tr><th scope="row">查看课表</th><td><code>yuna lesson</code></td><td>默认展示最新届次，使用 <code>--all</code> 查看全部届次。</td></tr>
+            <tr><th scope="row">打开网页</th><td><code>yuna open recap</code></td><td>在浏览器打开招新收官页，也支持站内路径与完整网址。</td></tr>
+            <tr><th scope="row">玩一局</th><td><code>yuna play packet --seed yuna</code></td><td>离线数据包冒险，固定地图可以反复练习。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="cli-table-note">想交给脚本处理？加上 <code>--json</code>。例如 <code>yuna lesson --json</code> 输出课表数据；<code>yuna open recap --json</code> 只输出地址，不启动浏览器。</p>
+    </section>
+
+    <section class="shell cli-section" id="play" aria-labelledby="cli-play-title">
+      <div class="cli-play-layout">
+        <div class="cli-play-copy">
+          <p class="eyebrow">A little side quest</p>
+          <h2 id="cli-play-title">这一次，<br />你就是数据包。</h2>
+          <p class="cli-play-lead">用方向键或 WASD 移动，经过两个路由，再把自己送到服务器。</p>
+          <p>避开拥塞与丢包，留意 TTL（体力）和重传机会（护盾）。停下来想路线不会扣体力，按 <kbd>T</kbd> 还能看看提示。</p>
+          <p>同一个种子就是同一张地图。用 <code>yuna</code> 练手，把地图名字发给同学比比成绩；通关后按 <kbd>V</kbd> 查看传输复盘。</p>
+          <div class="cli-command" data-cli-command>
+            <div class="cli-command-line"><span class="cli-prompt" aria-hidden="true">$</span><code id="cli-play-command">yuna play packet --seed yuna</code><button class="cli-copy" type="button" data-cli-copy="cli-play-command" aria-label="复制数据包冒险命令" hidden>复制</button></div>
+            <p class="cli-copy-status" data-cli-copy-status role="status" aria-live="polite"></p>
+          </div>
+          <p class="cli-command-note">安装后完全离线游玩，成绩保存在你的电脑上。</p>
+        </div>
+        <figure class="cli-terminal cli-game-terminal" aria-labelledby="cli-game-caption">
+          <div class="cli-terminal-bar"><span class="cli-terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>packet / 数据包冒险</span></div>
+          <div class="cli-game-content">
+            <p class="cli-game-heading">送达之前，每一步都算数。</p>
+            <pre class="cli-game-map" aria-hidden="true">┌──────────────────────────┐
+│ <span class="cli-map-player">[]</span>  ·   ·   <span class="cli-map-route">R</span>            │
+│         ████  ████       │
+│   <span class="cli-map-cache">**</span>    ████    <span class="cli-map-hazard">~~</span>       │
+│    ·    ████    ·        │
+│    <span class="cli-map-route">R</span>  ·  ·  ·   ·   <span class="cli-map-goal">G?</span>   │
+└──────────────────────────┘</pre>
+            <dl class="cli-game-legend"><div><dt>[]</dt><dd>你 / 数据包</dd></div><div><dt>R</dt><dd>路由打卡点</dd></div><div><dt>G?</dt><dd>待解锁终点</dd></div><div><dt>~~</dt><dd>链路拥塞</dd></div></dl>
+            <p class="cli-game-controls"><kbd>↑ ↓ ← →</kbd> 移动 <span>·</span> <kbd>H</kbd> 帮助 <span>·</span> <kbd>Q</kbd> 退出</p>
+          </div>
+          <figcaption id="cli-game-caption">玩法示意，非实际种子地图。途经两个路由后，服务器终点解锁。</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="shell cli-section cli-faq-section" id="faq" aria-labelledby="cli-faq-title">
+      <div class="cli-faq-heading"><p class="eyebrow">Good to know</p><h2 id="cli-faq-title">开始之前，<br />你可能还想知道。</h2><a class="arrow-link" href="https://github.com/liugu2023/yuna.team-new/issues" target="_blank" rel="noopener">反馈问题<span class="arrow" aria-hidden="true"></span></a></div>
+      <div class="cli-faq-list">
+        <details open><summary>需要什么环境？需要登录吗？</summary><div><p>npm / npx 方式需要 Node.js 18.17 或更新版本；独立程序无需 Node.js。文章、课表、项目与招新信息读取官网公开内容，无需登录或密钥。小游戏安装后无需网络。</p></div></details>
+        <details><summary>如何更新或卸载？</summary><div><p>npm 安装用户执行 <code>npm i -g yuna-team@latest</code> 更新，执行 <code>npm uninstall -g yuna-team</code> 卸载。独立程序用户从 Releases 下载新版，解压后替换旧程序，删除程序文件即可卸载。<code>yuna --version</code> 可以查看当前版本；卸载程序不会自动删除本地缓存与游戏成绩。</p></div></details>
+        <details><summary>安装后提示找不到 yuna 命令？</summary><div><p>先重新打开终端。npm 全局安装后，需要将 npm 的全局可执行文件目录加入 PATH。独立程序的名称包含系统与架构：例如 Windows x64 在解压目录执行 <code>.\yuna-windows-x64.exe --help</code>；其它平台的完整命令见<a href="#install">安装与下载</a>。也可以重命名为 <code>yuna.exe</code> / <code>yuna</code> 并将所在目录加入 PATH。</p></div></details>
+        <details><summary>网络连接不通，如何使用代理？</summary><div><p>联网命令可以显式指定代理，例如 <code>yuna posts --proxy http://127.0.0.1:7890</code>，请把地址改为你实际使用的代理。CLI 不会自动读取 <code>HTTP_PROXY</code> / <code>HTTPS_PROXY</code>；代理失败会报错。该参数只影响 CLI 的接口请求，离线 <code>play</code> 命令不接受代理参数。</p></div></details>
+        <details><summary>小游戏窗口太小，或终端不支持交互？</summary><div><p>把终端调整到至少 42 列 × 18 行，游戏会随窗口大小调整布局。没有键盘交互的环境可以运行 <code>yuna play packet --seed yuna --json</code> 查看地图数据；交互游玩请使用本机终端。</p></div></details>
+        <details><summary>数据和成绩存在哪里？</summary><div><p>普通命令只读取官网公开数据，不写入线上内容。文章列表编号快照和游戏成绩保存在本地；<code>YUNA_CACHE_DIR</code> 可指定缓存目录。完整路径与说明见 <a href="https://github.com/liugu2023/yuna.team-new/tree/master/cli#文章编号与筛选" target="_blank" rel="noopener">使用文档</a>。</p></div></details>
+      </div>
+    </section>
+
+    <section class="shell cli-section cli-contribute" aria-labelledby="cli-contribute-title">
+      <div><p class="eyebrow">Built by YUNA</p><h2 id="cli-contribute-title">一起把它变得更好用。</h2><p>一个实用的命令，一段更清楚的文档，都可以从你的想法开始。</p></div>
+      <div class="cli-resource-links"><a href="https://github.com/liugu2023/yuna.team-new/tree/master/cli" target="_blank" rel="noopener">源码与文档<span class="arrow" aria-hidden="true"></span></a><a href="https://github.com/liugu2023/yuna.team-new/blob/master/cli/CHANGELOG.md" target="_blank" rel="noopener">更新记录<span class="arrow" aria-hidden="true"></span></a><a href="https://github.com/liugu2023/yuna.team-new/issues" target="_blank" rel="noopener">建议与反馈<span class="arrow" aria-hidden="true"></span></a></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell site-footer-main">
+      <div class="site-footer-brand" data-editable-block="site-footer-brand" data-editable-title="页脚：协会简介"><a class="brand" href="/"><img src="/images/logo.svg" alt="" /><span>YUNA.BLOG</span></a><p data-block-field="body">燕山大学大学生网络信息协会。学习、实践、分享，把技术热情变成看得见的作品。</p></div>
+      <nav class="site-footer-nav" aria-label="页脚导航">
+        <div data-editable-block="site-footer-nav-content" data-editable-title="页脚链接栏：内容"><h2 data-block-field="title">内容</h2><div data-block-links><a href="/articles.html">文章列表</a><a href="https://docs.yuna.team/" target="_blank" rel="noopener">知识库</a><a href="/lesson-plan.html">授课计划</a><a href="/cli" aria-current="page">YUNA CLI</a></div></div>
+        <div data-editable-block="site-footer-nav-association" data-editable-title="页脚链接栏：协会"><h2 data-block-field="title">协会</h2><div data-block-links><a href="/team.html">关于协会</a><a href="/departments.html">部门介绍</a><a href="/join.html">加入我们</a></div></div>
+        <div data-editable-block="site-footer-nav-departments" data-editable-title="页脚链接栏：部门"><h2 data-block-field="title">部门</h2><div data-block-links><a href="/department-dev.html">开发部</a><a href="/department-ops.html">运维部</a><a href="/department-publicity.html">组宣部</a><a href="/department-security.html">网络安全部</a></div></div>
+      </nav>
+    </div>
+    <div class="shell footer"><span>YUNA.BLOG · YUNA CLI</span><span>学习 · 实践 · 分享</span></div>
+  </footer>
+  <script src="/js/core.js"></script>
+  <script src="/js/markdown.js"></script>
+  <script src="/js/nav.js"></script>
+  <script src="/js/editable-blocks.js"></script>
+  <script src="/js/footer.js"></script>
+  <script src="/js/cli.js"></script>
+  <script>window.blog.renderUserNav(); window.blog.renderEditableBlocks();</script>
+  <script src="/yuna-ui.js"></script>
+</body>
+</html>

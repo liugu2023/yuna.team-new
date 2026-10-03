@@ -508,10 +508,20 @@
   margin-left: -260px;
 }
 /* 带内的命令行胶囊：点击复制真实命令。
-   <button class="band-prompt" type="button" data-copy-command="npx -y yuna-team join">
+   <button class="band-prompt" type="button" data-copy-command="npx -y yuna-team@latest join">
      <span aria-hidden="true">$</span> yuna join --with curiosity<span class="fx-caret" aria-hidden="true"></span>
    </button>
-   这是站点上唯一一处“可执行的命令行”，行为见 yuna-ui.js；没有脚本时它退化成一行普通文字。 */
+   复制行为见 yuna-ui.js，介绍页提供完整的安装与使用指引。 */
+.cli-prompt-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-6);
+}
+.cli-prompt-links .band-prompt { margin-bottom: 0; max-width: 100%; }
+.cli-prompt-links .arrow-link { min-height: 40px; font-size: var(--fs-sm); }
 .band-prompt {
   display: inline-flex;
   align-items: center;
@@ -763,6 +773,16 @@
   font-size: var(--fs-sm);
   line-height: 1.75;
 }
+.site-footer-cli {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-top: var(--space-3);
+  color: var(--c-brand-strong);
+  font-size: var(--fs-sm);
+  text-underline-offset: .2em;
+}
+.site-footer-cli:hover { text-decoration: underline; }
 .site-footer-nav {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

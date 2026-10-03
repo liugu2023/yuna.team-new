@@ -279,7 +279,10 @@
       <section class="shell section home-join" aria-labelledby="home-join-title">
         <div class="band is-brand home-join-band reveal is-scale" data-editable-block="home-join-cta" data-editable-title="首页加入我们">
           <div class="fx-glow is-sky" aria-hidden="true"></div>
-          <button class="band-prompt" type="button" data-copy-command="npx -y yuna-team join" aria-label="复制命令：npx -y yuna-team join"><span aria-hidden="true">$</span> yuna join --with curiosity<span class="fx-caret" aria-hidden="true"></span></button>
+          <div class="cli-prompt-links">
+            <button class="band-prompt" type="button" data-copy-command="npx -y yuna-team@latest join" aria-label="复制命令：npx -y yuna-team@latest join"><span aria-hidden="true">$</span> yuna join --with curiosity<span class="fx-caret" aria-hidden="true"></span></button>
+            <a class="arrow-link" href="/cli">了解 CLI<span class="arrow" aria-hidden="true"></span></a>
+          </div>
           <div class="home-join-copy">
             <h2 id="home-join-title" data-block-field="title">下一位同伴，也许就是你。</h2>
             <p class="lead" data-block-field="lead">不需要已经很厉害。想写代码、想守好一台服务器、想拆开一道题，或者想把活动讲得更好看，带着好奇心来就够了。</p>
@@ -298,6 +301,7 @@
         <div class="site-footer-brand" data-editable-block="site-footer-brand" data-editable-title="页脚：协会简介">
           <a class="brand" href="/"><img src="/images/logo.svg" alt="" /><span>YUNA.BLOG</span></a>
           <p data-block-field="body">燕山大学大学生网络信息协会。学习、实践、分享，把技术热情变成看得见的作品。</p>
+      <a class="site-footer-cli" href="/cli">yuna CLI · 在终端里遇见协会</a>
         </div>
         <nav class="site-footer-nav" aria-label="页脚导航">
           <div data-editable-block="site-footer-nav-content" data-editable-title="页脚链接栏：内容">

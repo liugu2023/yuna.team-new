@@ -15,7 +15,7 @@
     "url": "https://github.com/liugu2023/yuna.team-new/issues"
   },
 
-  "homepage": "https://github.com/liugu2023/yuna.team-new#readme",
+  "homepage": "https://www.yuna.team/cli",
 
   "engines": {
     "node": ">=18.17"
