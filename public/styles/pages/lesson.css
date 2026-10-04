@@ -1,361 +1,33 @@
-/* pages/lesson.css —— 授课计划（body.page-lesson），v2。
-   结构：页头（+ KPI）→ 部门入口 → 下一次课大卡 → 学期切换与部门主题 → 课程时间线 → 编辑弹窗。
-   状态只用品牌蓝阶与灰阶区分：待授课 = 空心蓝、已完成 = 实心浅蓝、已取消 = 灰 + 删除线。 */
+/* pages/lesson.css —— 授课计划。
+   外壳、校园页头、按钮、KPI、筛选胶囊与卡片皮肤复用全站组件；
+   此处仅维护学期、部门目录、课程时间线与编辑器的专属布局。 */
 
-/* =========================================================
-   页头
-   ========================================================= */
-.page-lesson .page-hero { padding-bottom: var(--space-7); }
+/* 页头和部门导航：沿用 layout.css / components.css */
 .page-lesson .lesson-plan-actions { margin-top: var(--space-4); }
 .page-lesson .lesson-kpi strong { font-variant-numeric: tabular-nums; }
-.page-lesson .page-main { padding-top: var(--space-5); }
-
-/* 部门入口与独立课表导航 */
-.page-lesson .lesson-crumbs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-5);
-  color: var(--c-text-3);
-  font-size: var(--fs-sm);
-}
-.page-lesson .lesson-crumbs a { color: var(--c-text-2); }
-.page-lesson .lesson-crumbs a:hover { color: var(--c-brand-strong); }
-.page-lesson .lesson-department-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding-bottom: var(--space-5);
-}
-.page-lesson .lesson-department-nav a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 42px;
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-pill);
-  background: var(--c-surface);
-  color: var(--c-text-2);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  transition: border-color var(--motion), color var(--motion), background-color var(--motion);
-}
-.page-lesson .lesson-department-nav a:hover,
-.page-lesson .lesson-department-nav a[aria-current="page"] {
-  border-color: rgba(var(--brand-rgb), .3);
-  background: var(--c-brand-soft);
-  color: var(--c-brand-strong);
-}
-.page-lesson [data-lesson-department-overview]:not(:empty) { margin-bottom: var(--space-8); }
-.page-lesson .lesson-department-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-.page-lesson .lesson-department-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
-  min-width: 0;
-  padding: var(--space-5);
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-lg);
-  background: linear-gradient(180deg, var(--blue-50), var(--c-surface) 65%);
-  box-shadow: var(--shadow-xs);
-  color: var(--c-text);
-  overflow-wrap: anywhere;
-  transition: border-color var(--motion), box-shadow var(--motion);
-}
-.page-lesson .lesson-department-card:hover {
-  border-color: rgba(var(--brand-rgb), .35);
-  box-shadow: var(--shadow-sm);
-}
-.page-lesson .lesson-department-card .eyebrow { margin: 0; }
-.page-lesson .lesson-department-card h2 { font-size: var(--fs-xl); letter-spacing: var(--tracking-heading); }
-.page-lesson .lesson-department-card p { margin: 0; color: var(--c-text-2); }
-.page-lesson .lesson-department-card .meta {
-  margin-top: auto;
-  padding-top: var(--space-2);
-  color: var(--c-text-3);
-  font-size: var(--fs-xs);
-}
-.page-lesson .lesson-department-card .arrow-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--c-brand-strong);
-  font-size: var(--fs-sm);
-  font-weight: 600;
+.page-lesson .lesson-kpi strong [data-count] { margin: 0; color: inherit; font: inherit; }
+.page-lesson .lesson-department-nav { margin-bottom: var(--space-6); }
+.page-lesson :is(.lesson-department-nav a, .lesson-department-card, .team-term-button, .lesson-links a, .lesson-subscription-toggle):focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 4px;
 }
 
-/* 当前部门的学期授课主题 */
-.page-lesson .lesson-term-theme {
-  display: grid;
-  gap: var(--space-3);
-  margin-bottom: var(--space-6);
-  padding: var(--space-5);
-  border: 1px solid rgba(var(--brand-rgb), .2);
-  border-left: 3px solid var(--c-brand);
-  border-radius: var(--r-lg);
-  background: linear-gradient(110deg, var(--blue-50), var(--c-surface));
-  overflow-wrap: anywhere;
-}
-.page-lesson .lesson-term-theme .eyebrow { margin: 0; }
-.page-lesson .lesson-term-theme h3 { font-size: var(--fs-xl); letter-spacing: var(--tracking-heading); white-space: pre-line; }
-.page-lesson .lesson-term-theme p { margin: 0; color: var(--c-text-2); white-space: pre-line; }
-
-/* =========================================================
-   下一次课大卡：浅色品牌带
-   ========================================================= */
-.page-lesson .lesson-highlight {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  gap: clamp(24px, 4vw, 56px);
-  align-items: center;
-  margin-bottom: var(--space-8);
-  padding: clamp(24px, 4vw, 40px);
-  border: 1px solid rgba(var(--brand-rgb), .14);
-  border-radius: var(--r-xl);
-  background:
-    radial-gradient(ellipse 60% 90% at 15% 0%, rgba(var(--brand-rgb), .10), transparent 70%),
-    linear-gradient(180deg, var(--blue-50), var(--c-surface));
-  box-shadow: var(--shadow-sm);
-}
-/* 右侧淡点阵 */
-.page-lesson .lesson-highlight::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1.4px);
-  background-size: 22px 22px;
-  -webkit-mask-image: radial-gradient(ellipse 50% 90% at 100% 0%, #000 10%, transparent 70%);
-  mask-image: radial-gradient(ellipse 50% 90% at 100% 0%, #000 10%, transparent 70%);
-  pointer-events: none;
-}
-
-/* 日期牌：月份眉标 / 日期大字 / 星期 / 倒计时胶囊 */
-.page-lesson .lesson-highlight-date {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: var(--space-5) var(--space-4);
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-lg);
-  background: var(--c-surface);
-  box-shadow: var(--shadow-md);
-  text-align: center;
-}
-.page-lesson .lesson-highlight-month {
-  color: var(--c-text-3);
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  letter-spacing: var(--tracking-eyebrow);
-  text-transform: uppercase;
-}
-.page-lesson .lesson-highlight-day {
-  margin-top: var(--space-1);
-  padding-bottom: .1em;
-  font-family: var(--font-display);
-  font-size: clamp(64px, 8vw, 88px);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: var(--tracking-display);
-  font-variant-numeric: tabular-nums;
-  background: var(--grad-text);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-}
-.page-lesson .lesson-highlight-weekday {
-  color: var(--c-text-2);
-  font-size: var(--fs-sm);
-  font-weight: 500;
-}
-.page-lesson .lesson-highlight-countdown {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-  margin-top: var(--space-4);
-  padding: 0 12px;
-  border-radius: var(--r-pill);
-  background: var(--c-surface-2);
-  color: var(--c-text-2);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.page-lesson .lesson-highlight.is-upcoming .lesson-highlight-countdown {
-  background: var(--c-brand-soft);
-  color: var(--c-brand-strong);
-}
-.page-lesson .lesson-highlight.is-upcoming .lesson-highlight-countdown::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--c-brand);
-  animation: fx-halo 2.4s var(--ease) infinite;
-}
-
-.page-lesson .lesson-highlight-body { display: grid; gap: var(--space-4); min-width: 0; }
-.page-lesson .lesson-highlight-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.page-lesson .lesson-highlight-head .eyebrow { margin: 0; }
-.page-lesson .lesson-highlight h2 {
-  font-size: clamp(26px, 3.4vw, 40px);
-  line-height: 1.15;
-  letter-spacing: var(--tracking-heading);
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-.page-lesson .lesson-highlight .lesson-facts {
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--c-line);
-}
-.page-lesson .lesson-highlight .lesson-fact { flex-direction: column; gap: 2px; }
-
-/* =========================================================
-   状态胶囊
-   ========================================================= */
-.page-lesson .lesson-status {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  gap: 6px;
-  height: 24px;
-  padding: 0 10px;
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-pill);
-  background: var(--c-surface);
-  color: var(--c-text-2);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.page-lesson .lesson-status::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  box-sizing: border-box;
-}
-.page-lesson .lesson-status.is-planned {
-  border-color: rgba(var(--brand-rgb), .3);
-  color: var(--c-brand-strong);
-}
-.page-lesson .lesson-status.is-planned::before { border: 1.5px solid var(--c-brand); }
-.page-lesson .lesson-status.is-completed {
-  border-color: transparent;
-  background: var(--c-brand-soft);
-  color: var(--c-brand-strong);
-}
-.page-lesson .lesson-status.is-completed::before { background: var(--c-brand); }
-.page-lesson .lesson-status.is-cancelled {
-  background: var(--c-surface-2);
-  color: var(--c-text-3);
-}
-.page-lesson .lesson-status.is-cancelled::before { background: var(--c-text-3); opacity: .6; }
-
-/* =========================================================
-   「标签：值」信息（dl）
-   ========================================================= */
-.page-lesson .lesson-facts {
-  display: grid;
-  gap: var(--space-2) var(--space-5);
-  margin: 0;
-}
-.page-lesson .lesson-fact { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.page-lesson .lesson-fact dt {
-  flex: none;
-  color: var(--c-text-3);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-}
-.page-lesson .lesson-fact dd {
-  margin: 0;
-  min-width: 0;
-  color: var(--c-text);
-  font-size: var(--fs-sm);
-  overflow-wrap: anywhere;
-}
-
-/* =========================================================
-   资源链接：小号胶囊 + 箭头
-   ========================================================= */
-.page-lesson .lesson-links { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.page-lesson .lesson-links a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 12px;
-  border: 1px solid var(--c-line-strong);
-  border-radius: var(--r-pill);
-  background: var(--c-surface);
-  color: var(--c-text);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  max-width: 100%;
-  white-space: nowrap;
-  transition: border-color var(--motion), color var(--motion), background-color var(--motion);
-}
-.page-lesson .lesson-link-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-@media (hover: none) {
-  .page-lesson .lesson-links a { min-height: 40px; }
-}
-.page-lesson .lesson-links a:hover {
-  border-color: rgba(var(--brand-rgb), .4);
-  background: var(--c-brand-soft);
-  color: var(--c-brand-strong);
-}
-
-/* =========================================================
-   工具栏：学期 / 届次切换
-   ========================================================= */
+/* 学期选择与章节标题 */
 .page-lesson .lesson-plan-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4) var(--space-6);
-  margin-bottom: var(--space-7);
+  margin-bottom: var(--space-6);
 }
+.page-lesson .lesson-toolbar-intro .eyebrow { margin-bottom: var(--space-2); }
+.page-lesson .lesson-toolbar-intro h2 { font-size: var(--fs-2xl); }
 .page-lesson .lesson-toolbar-group { display: grid; gap: var(--space-2); min-width: 0; max-width: 100%; }
-/* 中文标签用正文字体：等宽字体没有中文字形，小字号下会发虚 */
-.page-lesson .lesson-toolbar-label {
-  color: var(--c-text-2);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: .04em;
-}
-.page-lesson .team-term-button { gap: 8px; height: 36px; padding: 0 16px; }
-.page-lesson .team-term-button > span {
-  color: var(--c-text-3);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
+.page-lesson .lesson-toolbar-label { color: var(--c-text-2); font-size: var(--fs-xs); font-weight: 600; }
+.page-lesson .team-term-button { gap: var(--space-2); min-height: 36px; }
+.page-lesson .team-term-button > span { color: var(--c-text-3); font-size: var(--fs-xs); font-weight: 400; font-variant-numeric: tabular-nums; }
 .page-lesson .team-term-button.is-active > span { color: var(--c-brand); }
-
-/* 部门筛选：.filter-chips / .filter-chip 在 components.css */
-
-/* =========================================================
-   届次面板
-   ========================================================= */
 .page-lesson .lesson-term-head {
   display: flex;
   flex-wrap: wrap;
@@ -365,203 +37,157 @@
   padding-bottom: var(--space-4);
   border-bottom: 1px solid var(--c-line);
 }
-.page-lesson .lesson-term-head h2 {
-  font-size: var(--fs-2xl);
-  letter-spacing: var(--tracking-heading);
-}
+.page-lesson .lesson-term-head h2 { font-size: var(--fs-2xl); }
 .page-lesson .lesson-term-note { color: var(--c-text-2); font-size: var(--fs-sm); }
 .page-lesson .lesson-term-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--space-1) var(--space-3);
   margin-left: auto;
   color: var(--c-text-3);
-  font-family: var(--font-mono);
   font-size: var(--fs-xs);
-}
-.page-lesson .lesson-term-stats > span + span::before { content: "·"; margin-right: 12px; opacity: .6; }
-.page-lesson .lesson-term-empty { margin-top: var(--space-4); }
-
-/* =========================================================
-   课程时间线：日期列 / 节点 + 竖线 / 卡片
-   ========================================================= */
-.page-lesson .lesson-timeline {
-  position: relative;
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.page-lesson .lesson-timeline::before {
-  content: "";
-  position: absolute;
-  top: 12px;
-  bottom: 12px;
-  left: 123px;
-  width: 1px;
-  background: linear-gradient(180deg, var(--c-line-strong), var(--c-line) 85%, transparent);
-}
-.page-lesson .lesson-card {
-  display: grid;
-  grid-template-columns: 104px 40px minmax(0, 1fr);
-  align-items: start;
-}
-.page-lesson .lesson-when {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
-  padding-top: 18px;
-  text-align: right;
-}
-.page-lesson .lesson-date {
-  color: var(--c-text);
-  font-family: var(--font-display);
-  font-size: var(--fs-xl);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
 }
-.page-lesson .lesson-date.is-tbd { color: var(--c-text-3); font-size: var(--fs-lg); }
-.page-lesson .lesson-weekday {
-  color: var(--c-text-3);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-}
+.page-lesson .lesson-term-stats > span + span::before { content: "·"; margin-right: var(--space-3); }
+.page-lesson .lesson-section-heading { margin-bottom: var(--space-5); }
+.page-lesson .lesson-section-heading .eyebrow { margin-bottom: var(--space-2); }
+.page-lesson .lesson-section-heading h3 { font-size: var(--fs-2xl); }
+.page-lesson .lesson-section-heading p:not(.eyebrow) { max-width: var(--max-prose); margin-top: var(--space-3); color: var(--c-text-2); }
 
-/* 节点：待授课空心 / 已完成实心 / 已取消灰 / 下一次带光圈 */
-.page-lesson .lesson-node {
-  position: relative;
-  z-index: 1;
-  justify-self: center;
-  width: 11px;
-  height: 11px;
-  margin-top: 25px;
-  border: 2px solid var(--c-brand);
-  border-radius: 50%;
-  background: var(--c-surface);
+/* 部门课表目录：与项目页相同的两列卡片 */
+.page-lesson .lesson-department-overview { margin-bottom: var(--section-gap); }
+.page-lesson .lesson-department-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
+.page-lesson .lesson-department-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
 }
-.page-lesson .lesson-card.is-completed .lesson-node { background: var(--c-brand); }
-.page-lesson .lesson-card.is-cancelled .lesson-node { border-color: var(--c-line-strong); background: var(--c-surface-2); }
-.page-lesson .lesson-card.is-next .lesson-node {
-  background: var(--c-brand);
-  box-shadow: 0 0 0 4px rgba(var(--brand-rgb), .15);
-  animation: fx-halo 2.4s var(--ease) infinite;
-}
+.page-lesson .lesson-department-card-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.page-lesson .lesson-department-index { color: var(--c-brand-strong); font-family: var(--font-mono); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.page-lesson .lesson-department-code { color: var(--c-text-3); font-family: var(--font-mono); font-size: var(--fs-xs); letter-spacing: .06em; }
+.page-lesson .lesson-department-card h3 { font-size: var(--fs-xl); }
+.page-lesson .lesson-department-theme { color: var(--c-text-2); white-space: pre-line; }
+.page-lesson .lesson-department-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--c-line); }
+.page-lesson .lesson-department-card-foot .meta { font-size: var(--fs-xs); }
+.page-lesson .lesson-department-go { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--c-brand-strong); font-size: var(--fs-sm); font-weight: 600; }
+.page-lesson .lesson-department-card.is-public { grid-column: 1 / -1; }
 
-.page-lesson .lesson-card-body {
+/* 部门学期主题：标准卡片上的浅蓝品牌强调 */
+.page-lesson .lesson-term-theme {
   display: grid;
   gap: var(--space-3);
-  min-width: 0;
-  padding: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-6);
+  border-color: rgba(var(--brand-rgb), .18);
+  background: linear-gradient(110deg, var(--blue-50), var(--c-surface));
+  overflow-wrap: anywhere;
+}
+.page-lesson .lesson-term-theme .eyebrow { margin: 0; }
+.page-lesson .lesson-term-theme h3 { font-size: var(--fs-2xl); line-height: 1.5; white-space: pre-line; }
+.page-lesson .lesson-term-theme p:not(.eyebrow) { color: var(--c-text-2); white-space: pre-line; }
+
+/* 下一次课：日期牌与课程摘要 */
+.page-lesson .lesson-highlight {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-6);
+  margin-bottom: var(--space-7);
+  border-color: rgba(var(--brand-rgb), .18);
+  background: linear-gradient(180deg, var(--blue-50), var(--c-surface));
+}
+.page-lesson .lesson-highlight-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-4);
   border: 1px solid var(--c-line);
   border-radius: var(--r-lg);
   background: var(--c-surface);
-  box-shadow: var(--shadow-xs);
-  transition: border-color var(--dur-3) var(--ease), box-shadow var(--dur-3) var(--ease), transform var(--dur-3) var(--ease);
-}
-.page-lesson .lesson-card-body:hover {
-  border-color: var(--c-line-strong);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
-}
-.page-lesson .lesson-card.is-next .lesson-card-body {
-  border-color: rgba(var(--brand-rgb), .35);
-  background: linear-gradient(180deg, var(--blue-50), var(--c-surface) 70%);
-  box-shadow: var(--shadow-sm), 0 0 0 3px rgba(var(--brand-rgb), .08);
-}
-.page-lesson .lesson-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-.page-lesson .lesson-card-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
-.page-lesson .lesson-card-tags:empty { display: none; }
-.page-lesson .lesson-session {
-  color: var(--c-brand-strong);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.page-lesson .lesson-card-body > h3 {
-  font-size: var(--fs-lg);
-  line-height: 1.4;
-  letter-spacing: -.01em;
-  overflow-wrap: anywhere;
-}
-.page-lesson .lesson-card-body > .lesson-facts { display: flex; flex-wrap: wrap; }
-.page-lesson .lesson-card-body > .lesson-links {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--c-line);
-}
-
-/* 已取消：弱化 + 删除线 */
-.page-lesson .lesson-card.is-cancelled .lesson-card-body {
-  background: var(--c-surface-2);
-  box-shadow: none;
-}
-.page-lesson .lesson-card.is-cancelled .lesson-card-body > h3 { color: var(--c-text-3); }
-.page-lesson .lesson-card.is-cancelled .lesson-card-body > h3 s { text-decoration-thickness: 1px; }
-.page-lesson .lesson-card.is-cancelled .lesson-date,
-.page-lesson .lesson-card.is-cancelled .lesson-fact dd { color: var(--c-text-3); }
-
-/* =========================================================
-   整体空状态
-   ========================================================= */
-.page-lesson .lesson-plan-empty {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-3);
-  max-width: 720px;
-  margin-inline: auto;
-  padding: clamp(40px, 6vw, 72px) var(--space-5);
-  border: 1px dashed var(--c-line-strong);
-  border-radius: var(--r-xl);
-  background: linear-gradient(180deg, var(--blue-50), var(--c-surface));
+  box-shadow: var(--shadow-sm);
   text-align: center;
 }
-/* 线条小日历 */
-.page-lesson .lesson-plan-empty-mark {
-  position: relative;
-  width: 44px;
-  height: 40px;
-  margin-bottom: var(--space-2);
-  border: 1.5px solid var(--c-brand);
-  border-top-width: 6px;
-  border-radius: 8px;
-  opacity: .7;
-}
-.page-lesson .lesson-plan-empty-mark::after {
-  content: "";
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  top: 10px;
-  height: 1.5px;
-  background: var(--c-brand);
-  box-shadow: 0 8px 0 var(--c-brand);
-  opacity: .6;
-}
-.page-lesson .lesson-plan-empty h2 { font-size: var(--fs-2xl); letter-spacing: var(--tracking-heading); }
+.page-lesson .lesson-highlight-month { color: var(--c-text-3); font-family: var(--font-mono); font-size: var(--fs-2xs); letter-spacing: var(--tracking-eyebrow); text-transform: uppercase; }
+.page-lesson .lesson-highlight-day { color: var(--c-brand-strong); font-family: var(--font-display); font-size: 64px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-display); }
+.page-lesson .lesson-highlight-weekday { color: var(--c-text-2); font-size: var(--fs-sm); }
+.page-lesson .lesson-highlight-countdown { margin-top: var(--space-3); padding: var(--space-1) var(--space-3); border-radius: var(--r-pill); background: var(--c-brand-soft); color: var(--c-brand-strong); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+.page-lesson .lesson-highlight-body { display: grid; gap: var(--space-4); min-width: 0; }
+.page-lesson .lesson-highlight-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.page-lesson .lesson-highlight-head .eyebrow { margin: 0; }
+.page-lesson .lesson-highlight h3 { font-size: var(--fs-2xl); line-height: 1.4; overflow-wrap: anywhere; }
+.page-lesson .lesson-highlight .lesson-facts { display: flex; flex-wrap: wrap; padding-top: var(--space-4); border-top: 1px solid var(--c-line); }
+
+/* 状态胶囊与课程信息 */
+.page-lesson .lesson-status { display: inline-flex; align-items: center; flex: none; gap: 6px; min-height: 24px; padding: 2px 10px; border: 1px solid var(--c-line); border-radius: var(--r-pill); background: var(--c-surface); color: var(--c-text-2); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+.page-lesson .lesson-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; }
+.page-lesson .lesson-status.is-planned { border-color: rgba(var(--brand-rgb), .3); color: var(--c-brand-strong); }
+.page-lesson .lesson-status.is-planned::before { border: 1.5px solid var(--c-brand); }
+.page-lesson .lesson-status.is-completed { border-color: transparent; background: var(--c-brand-soft); color: var(--c-brand-strong); }
+.page-lesson .lesson-status.is-completed::before { background: var(--c-brand); }
+.page-lesson .lesson-status.is-cancelled { background: var(--c-surface-2); color: var(--c-text-3); }
+.page-lesson .lesson-status.is-cancelled::before { background: var(--c-text-3); }
+.page-lesson .lesson-facts { display: grid; gap: var(--space-2) var(--space-5); margin: 0; }
+.page-lesson .lesson-fact { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.page-lesson .lesson-fact dt { flex: none; color: var(--c-text-3); font-size: var(--fs-xs); font-weight: 500; }
+.page-lesson .lesson-fact dd { margin: 0; min-width: 0; color: var(--c-text); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.page-lesson .lesson-links { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.page-lesson .lesson-links a { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; max-width: 100%; padding: var(--space-1) var(--space-3); border: 1px solid var(--c-line-strong); border-radius: var(--r-pill); background: var(--c-surface); color: var(--c-text); font-size: var(--fs-xs); font-weight: 600; transition: border-color var(--motion), color var(--motion), background-color var(--motion); }
+.page-lesson .lesson-links a:hover { border-color: rgba(var(--brand-rgb), .4); background: var(--c-brand-soft); color: var(--c-brand-strong); }
+.page-lesson .lesson-link-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 日历订阅：标准卡片内按需展开 */
+.page-lesson .lesson-subscription { margin-bottom: var(--space-6); padding-block: var(--space-3); }
+.page-lesson .lesson-subscription-toggle { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: 44px; color: var(--c-brand-strong); font-size: var(--fs-sm); font-weight: 600; list-style: none; cursor: pointer; }
+.page-lesson .lesson-subscription-toggle::-webkit-details-marker { display: none; }
+.page-lesson .lesson-subscription-toggle::after { content: "+"; margin-left: auto; font-family: var(--font-mono); font-size: var(--fs-lg); font-weight: 400; }
+.page-lesson .lesson-subscription[open] > .lesson-subscription-toggle::after { content: "−"; }
+.page-lesson .lesson-subscription-toggle .meta { color: var(--c-text-3); font-size: var(--fs-xs); font-weight: 400; }
+.page-lesson .lesson-subscription-body { display: grid; gap: var(--space-3); padding-block: var(--space-3); border-top: 1px solid var(--c-line); }
+.page-lesson .lesson-subscription-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.page-lesson .lesson-subscription .meta { margin: 0; }
+.page-lesson .lesson-subscription-fallback input { width: 100%; margin-top: var(--space-2); }
+
+/* 课程时间线：日期列、节点和全站标准卡片 */
+.page-lesson .lesson-timeline { position: relative; display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.page-lesson .lesson-timeline::before { content: ""; position: absolute; top: 28px; bottom: 28px; left: 123px; width: 1px; background: var(--c-line-strong); }
+.page-lesson .lesson-card { display: grid; grid-template-columns: 104px 40px minmax(0, 1fr); align-items: start; }
+.page-lesson .lesson-when { display: grid; justify-items: end; gap: var(--space-1); padding-top: var(--space-5); text-align: right; }
+.page-lesson .lesson-date { color: var(--c-text); font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-heading); }
+.page-lesson .lesson-date.is-tbd { color: var(--c-text-3); font-size: var(--fs-lg); }
+.page-lesson .lesson-weekday { color: var(--c-text-3); font-family: var(--font-mono); font-size: var(--fs-xs); white-space: nowrap; }
+.page-lesson .lesson-node { position: relative; z-index: 1; justify-self: center; width: 11px; height: 11px; margin-top: 30px; border: 2px solid var(--c-brand); border-radius: 50%; background: var(--c-surface); }
+.page-lesson .lesson-card.is-completed .lesson-node { background: var(--c-brand); }
+.page-lesson .lesson-card.is-cancelled .lesson-node { border-color: var(--c-line-strong); background: var(--c-surface-2); }
+.page-lesson .lesson-card.is-next .lesson-node { background: var(--c-brand); box-shadow: 0 0 0 4px rgba(var(--brand-rgb), .15); }
+.page-lesson .lesson-card-body { display: grid; gap: var(--space-3); min-width: 0; }
+.page-lesson .lesson-card.is-next .lesson-card-body { border-color: rgba(var(--brand-rgb), .35); background: linear-gradient(180deg, var(--blue-50), var(--c-surface) 70%); }
+.page-lesson .lesson-card-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.page-lesson .lesson-card-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.page-lesson .lesson-card-tags:empty { display: none; }
+.page-lesson .lesson-session { color: var(--c-brand-strong); font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+.page-lesson .lesson-card-body > h3 { font-size: var(--fs-lg); line-height: 1.4; overflow-wrap: anywhere; }
+.page-lesson .lesson-card-body > .lesson-facts { display: flex; flex-wrap: wrap; }
+.page-lesson .lesson-card-body > .lesson-links { padding-top: var(--space-3); border-top: 1px solid var(--c-line); }
+.page-lesson .lesson-card-time { color: var(--c-text-2); font-size: var(--fs-sm); }
+.page-lesson .lesson-card.is-cancelled .lesson-card-body { background: var(--c-surface-2); }
+.page-lesson .lesson-card.is-cancelled .lesson-card-body > h3,
+.page-lesson .lesson-card.is-cancelled .lesson-date,
+.page-lesson .lesson-card.is-cancelled .lesson-fact dd { color: var(--c-text-3); }
+.page-lesson .lesson-card.is-cancelled .lesson-card-body > h3 s { text-decoration-thickness: 1px; }
+.page-lesson .lesson-term-empty { margin-top: var(--space-4); }
+
+/* 空课表 */
+.page-lesson .lesson-plan-empty { display: grid; justify-items: center; gap: var(--space-3); max-width: var(--max-prose); margin-inline: auto; padding: var(--space-7) var(--space-5); border: 1px dashed var(--c-line-strong); border-radius: var(--r-xl); background: linear-gradient(180deg, var(--blue-50), var(--c-surface)); text-align: center; }
+.page-lesson .lesson-plan-empty-mark { position: relative; width: 44px; height: 40px; margin-bottom: var(--space-2); border: 1.5px solid var(--c-brand); border-top-width: 6px; border-radius: var(--r-sm); }
+.page-lesson .lesson-plan-empty-mark::after { content: ""; position: absolute; left: 8px; right: 8px; top: 10px; height: 1.5px; background: var(--c-brand); box-shadow: 0 8px 0 var(--c-brand); }
+.page-lesson .lesson-plan-empty h2 { font-size: var(--fs-2xl); }
 .page-lesson .lesson-plan-empty > p { max-width: 520px; color: var(--c-text-2); }
 .page-lesson .lesson-plan-empty .hero-actions { justify-content: center; margin-top: var(--space-3); }
-.page-lesson .lesson-plan-empty-hint {
-  margin-top: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid rgba(var(--brand-rgb), .2);
-  border-radius: var(--r-md);
-  background: var(--c-surface);
-  color: var(--c-brand-strong);
-  font-size: var(--fs-sm);
-}
+.page-lesson .lesson-plan-empty-hint { padding: var(--space-3) var(--space-4); border: 1px solid rgba(var(--brand-rgb), .2); border-radius: var(--r-md); background: var(--c-surface); color: var(--c-brand-strong); font-size: var(--fs-sm); }
 
-/* =========================================================
-   编辑弹窗
-   ========================================================= */
+/* 编辑弹窗 */
 .page-lesson .modal-overlay[data-lesson-plan-editor] .modal { max-width: 900px; }
 .page-lesson .lesson-plan-editor [data-lesson-plan-terms] { display: grid; gap: var(--space-5); }
 
@@ -657,83 +283,42 @@
 .page-lesson .lesson-term-adder .btn { height: 40px; }
 .page-lesson .lesson-plan-editor [data-lesson-plan-message]:empty { display: none; }
 
-.page-lesson .lesson-subscription {
-  display: grid;
-  gap: var(--space-2);
-  margin-bottom: var(--space-6);
-  padding: var(--space-4);
-  border: 1px solid var(--c-line-strong);
-  border-radius: var(--r-md);
-}
-.page-lesson .lesson-subscription-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.page-lesson .lesson-subscription .meta { margin: 0; }
-.page-lesson .lesson-subscription [role="status"]:empty { display: none; }
-.page-lesson .lesson-subscription-fallback input { width: 100%; margin-top: var(--space-2); }
-.page-lesson .lesson-card-time { margin: var(--space-2) 0; font-size: var(--fs-sm); color: var(--c-text-2); }
-
-/* =========================================================
-   断点
-   ========================================================= */
+/* 断点 */
 @media (max-width: 1024px) {
-  .page-lesson .lesson-department-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .page-lesson .lesson-highlight { grid-template-columns: 180px minmax(0, 1fr); }
   .page-lesson .lesson-term-adder { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .page-lesson .lesson-term-adder .btn { grid-column: 1 / -1; justify-self: start; }
 }
 
 @media (max-width: 720px) {
-  .page-lesson .lesson-department-grid,
-  .page-lesson .lesson-editor-themes { grid-template-columns: 1fr; }
+  .page-lesson .lesson-department-nav .filter-chip,
+  .page-lesson .team-term-button,
+  .page-lesson .lesson-links a { min-height: 44px; }
+  .page-lesson .lesson-plan-toolbar { align-items: stretch; gap: var(--space-4); }
+  .page-lesson .lesson-toolbar-intro,
+  .page-lesson .lesson-toolbar-group { width: 100%; }
+  .page-lesson .lesson-term-head { display: grid; gap: var(--space-2); margin-bottom: var(--space-5); }
+  .page-lesson .lesson-term-stats { margin-left: 0; }
+  .page-lesson .lesson-department-grid { grid-template-columns: 1fr; gap: var(--space-4); }
   .page-lesson .lesson-department-card,
   .page-lesson .lesson-term-theme { padding: var(--space-4); }
-  .page-lesson .lesson-department-nav { gap: var(--space-2); }
-  .page-lesson .lesson-department-nav a { padding-inline: var(--space-3); }
-  .page-lesson .lesson-highlight {
-    grid-template-columns: 1fr;
-    gap: var(--space-5);
-    margin-bottom: var(--space-7);
-    padding: var(--space-4);
-    border-radius: var(--r-lg);
-  }
-  .page-lesson .lesson-highlight-date {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    grid-template-areas: "day month" "day weekday" "day countdown";
-    justify-items: start;
-    column-gap: var(--space-4);
-    padding: var(--space-4);
-    text-align: left;
-  }
-  .page-lesson .lesson-highlight-day { grid-area: day; margin: 0; font-size: 64px; }
+  .page-lesson .lesson-term-theme h3 { font-size: var(--fs-xl); }
+  .page-lesson .lesson-highlight { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); padding: var(--space-4); }
+  .page-lesson .lesson-highlight-date { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "day month" "day weekday" "day countdown"; justify-items: start; gap: 0 var(--space-4); text-align: left; }
+  .page-lesson .lesson-highlight-day { grid-area: day; align-self: center; }
   .page-lesson .lesson-highlight-month { grid-area: month; align-self: end; }
   .page-lesson .lesson-highlight-weekday { grid-area: weekday; }
   .page-lesson .lesson-highlight-countdown { grid-area: countdown; margin-top: var(--space-1); }
-
-  .page-lesson .lesson-plan-toolbar { flex-direction: column; align-items: stretch; }
-
-  .page-lesson .lesson-term-stats { margin-left: 0; }
-
-  .page-lesson .lesson-timeline::before { left: 9px; }
-  .page-lesson .lesson-card {
-    grid-template-columns: 20px minmax(0, 1fr);
-    grid-template-areas: "node when" ". body";
-    column-gap: var(--space-3);
-    row-gap: var(--space-2);
-  }
+  .page-lesson .lesson-highlight h3 { font-size: var(--fs-xl); }
+  .page-lesson .lesson-timeline::before { top: 8px; bottom: 0; left: 9px; }
+  .page-lesson .lesson-card { grid-template-columns: 20px minmax(0, 1fr); grid-template-areas: "node when" ". body"; column-gap: var(--space-3); row-gap: var(--space-2); }
   .page-lesson .lesson-node { grid-area: node; margin-top: 6px; }
-  .page-lesson .lesson-when {
-    grid-area: when;
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-2);
-    padding-top: 0;
-  }
+  .page-lesson .lesson-when { grid-area: when; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); padding-top: 0; text-align: left; }
   .page-lesson .lesson-date { font-size: var(--fs-lg); }
   .page-lesson .lesson-card-body { grid-area: body; padding: var(--space-4); }
   .page-lesson .lesson-card-top { flex-wrap: wrap; }
-
   .page-lesson .lesson-plan-empty .hero-actions { width: 100%; }
-  .page-lesson .lesson-term-editor { padding: var(--space-3); }
+  .page-lesson .lesson-editor-themes { grid-template-columns: 1fr; }
+  .page-lesson .lesson-term-editor,
   .page-lesson .lesson-editor-row { padding: var(--space-3); }
   .page-lesson .lesson-term-editor .grid,
   .page-lesson .lesson-editor-row .grid,
@@ -743,8 +328,10 @@
   .page-lesson .lesson-editor-row-actions { justify-content: flex-start; }
 }
 
+@media (hover: none) {
+  .page-lesson .lesson-links a { min-height: 44px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .page-lesson .lesson-card.is-next .lesson-node,
-  .page-lesson .lesson-highlight.is-upcoming .lesson-highlight-countdown::before { animation: none !important; }
-  .page-lesson .lesson-card-body:hover { transform: none; }
+  .page-lesson .lesson-department-card.is-interactive:hover { transform: none; }
 }

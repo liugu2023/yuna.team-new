@@ -44,10 +44,10 @@
   <section class="shell page-hero">
     <div class="reveal" data-editable-block="lesson-plan-hero" data-editable-title="授课计划主视觉文案">
       <p class="eyebrow" data-block-field="eyebrow">Lesson Plan</p>
-      <h1 data-block-field="title">每个部门，都有自己的学习路线。</h1>
-      <p class="lead" data-block-field="lead">按部门查看每个学期的授课主题和课次安排。从这一学期学什么，到哪天讲、谁来讲，再到课件和录播，都可以在对应部门的课表里找到。</p>
+      <h1 data-block-field="title">这一学期，学什么。</h1>
+      <p class="lead" data-block-field="lead">从一个方向开始，把学习排进日程。按学期和部门，找到授课主题、课程安排，以及每次课的资料。</p>
       <div class="hero-actions">
-        <a class="btn primary" href="https://docs.yuna.team/" target="_blank" rel="noopener" data-block-field="primaryAction" data-block-href data-block-label="主按钮">查看历史授课资料<span class="arrow" aria-hidden="true"></span></a>
+        <a class="btn primary" href="https://docs.yuna.team/" target="_blank" rel="noopener" data-block-field="primaryAction" data-block-href data-block-label="主按钮">往期课件与录播<span class="arrow" aria-hidden="true"></span></a>
         <a class="btn secondary" href="/departments.html" data-block-field="secondaryAction" data-block-href data-block-label="次按钮">了解部门方向</a>
       </div>
       <div class="hero-actions lesson-plan-actions" data-lesson-plan-admin hidden></div>
@@ -56,9 +56,17 @@
   </section>
 </div>
 
+<nav class="shell filter-chips lesson-department-nav" aria-label="授课计划部门导航">
+  <a class="filter-chip is-active" href="/lesson-plan.html" aria-current="page">总览</a>
+  <a class="filter-chip" href="/lesson-plan-dev.html">开发部</a>
+  <a class="filter-chip" href="/lesson-plan-security.html">网络安全部</a>
+  <a class="filter-chip" href="/lesson-plan-ops.html">运维部</a>
+  <a class="filter-chip" href="/lesson-plan-publicity.html">组宣部</a>
+  <a class="filter-chip" href="/lesson-plan-public.html">公开课</a>
+</nav>
+
 <main class="main page-main" id="content">
   <section class="shell">
-    <div data-lesson-department-overview></div>
     <div data-lesson-plan>
       <p class="empty-state">正在加载授课计划。</p>
     </div>

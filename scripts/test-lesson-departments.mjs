@@ -9,17 +9,28 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => (
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 })[character]);
 
-// The rendering checks exercise the real HTML renderer. Event binding can use
-// empty node lists here; these tests focus on the data each page exposes.
-function frontend(department = "") {
+// Exercise the real renderer and filter callbacks with only the browser surface
+// they need; no browser launch or screenshots are involved.
+function frontend(department = "", search = "") {
+  const location = new URL(`/lesson-plan-dev.html${search}`, "https://yuna.team");
+  const history = {
+    state: { source: "lesson-tests" },
+    replacements: [],
+    replaceState(state, title, url) {
+      this.state = state;
+      this.replacements.push(String(url));
+      location.href = new URL(url, location).href;
+    },
+  };
   const context = vm.createContext({
-    window: { blog: {}, location: { origin: "https://yuna.team" } },
+    window: { blog: {}, location, history },
     document: {
       body: { dataset: { lessonDepartment: department } },
       querySelector: () => null,
       querySelectorAll: () => [],
     },
     URL,
+    URLSearchParams,
     escapeHtml,
     safeContactLinkUrl: (link) => link.url,
   });
@@ -64,6 +75,14 @@ function calendarUrls(html) {
     .map((match) => match[1].replaceAll("&amp;", "&"))
     .filter((value) => value.includes("/api/lesson-calendar.ics"))
     .map((value) => new URL(value));
+}
+function renderedPanels(html) {
+  const starts = [...html.matchAll(/<section\b[^>]*\bdata-lesson-term-panel="([^"]+)"[^>]*>/g)];
+  return starts.map((match, index) => ({
+    id: match[1],
+    hidden: /\shidden(?:\s|>|=)/.test(match[0]),
+    html: html.slice(match.index, starts[index + 1]?.index ?? html.length),
+  }));
 }
 
 function editorForm(terms, department) {
@@ -316,6 +335,49 @@ describe("department lesson plans", () => {
     assert.doesNotMatch(html, /只属于开发部的主题/);
   });
 
+  it("keeps public courses and subscriptions while omitting public semester themes from pages and editors", () => {
+    const context = frontend("公开课");
+    const departmentThemes = {
+      开发部: "Web 开发实践", 网络安全部: "网络攻防训练", 运维部: "Linux 服务维护", 组宣部: "视觉与传播",
+      公开课: "旧公开课学期主题不应显示",
+    };
+    const value = { terms: [{
+      id: "open-term", label: "2026 秋季", departmentThemes,
+      lessons: [course("open-1", "公开课", {
+        topic: "开源协作公开课", date: "2026-10-10", startTime: "19:00", endTime: "20:30",
+      })],
+    }] };
+    const html = paint(context, value);
+    assert.doesNotMatch(html, /旧公开课学期主题不应显示|学期授课主题|主题待公布/);
+    assert.doesNotMatch(html, /class="(?:[^"]*\s)?lesson-term-theme(?:\s[^"]*)?"/);
+    assert.match(html, /开源协作公开课/);
+    assert.match(html, /19:00–20:30（北京时间）/);
+    const subscriptions = calendarUrls(html);
+    assert.equal(subscriptions.length, 4);
+    assert.ok(subscriptions.every((url) => url.searchParams.get("department") === "公开课"
+      && url.searchParams.get("term") === "open-term"));
+
+    const overview = paint(frontend(), value);
+    assert.doesNotMatch(overview, /旧公开课学期主题不应显示/);
+    for (const [department, theme] of Object.entries(departmentThemes)) {
+      if (department !== "公开课") assert.ok(overview.includes(theme), `${department} retains its own theme`);
+    }
+    const publicCard = overview.match(/<a\b[^>]*href="\/lesson-plan-public\.html\?term=[^"]*"[^>]*>[\s\S]*?<\/a>/)?.[0];
+    assert.ok(publicCard, "the public course entry remains in the overview");
+    assert.doesNotMatch(publicCard, /学期授课主题|主题待公布/);
+
+    const term = context.normalizeLessonPlan(value).terms[0];
+    const editor = context.lessonEditorTermHtml(term, "公开课", true);
+    assert.doesNotMatch(editor, /data-lesson-term-theme|学期授课主题|旧公开课学期主题不应显示/);
+    assert.match(editor, /data-lesson-topic value="开源协作公开课"/);
+    assert.match(editor, /data-lesson-start-time[^>]*value="19:00"/);
+    const overviewEditor = context.lessonEditorTermHtml(term);
+    assert.doesNotMatch(overviewEditor, /data-lesson-term-theme="公开课"|旧公开课学期主题不应显示/);
+    for (const department of ["开发部", "网络安全部", "运维部", "组宣部"]) {
+      assert.ok(overviewEditor.includes(`data-lesson-term-theme="${department}"`));
+    }
+  });
+
   it("keeps unknown and unassigned courses visible in the overview but off department pages", () => {
     const value = fixture();
     const departmentHtml = paint(frontend("开发部"), value);
@@ -327,6 +389,129 @@ describe("department lesson plans", () => {
     }
   });
 
+  it("shows each semester's themes once in its own department directory and preserves the semester in links", () => {
+    const html = paint(frontend(), fixture());
+    const panels = renderedPanels(html);
+    assert.equal(panels.length, 3);
+    for (const panel of panels) {
+      const term = termById(fixture(), panel.id);
+      for (const other of fixture().terms) {
+        for (const theme of Object.values(other.departmentThemes)) {
+          assert.equal(panel.html.split(theme).length - 1, other.id === term.id ? 1 : 0,
+            `${theme} belongs only to ${other.id} and is not repeated below its directory`);
+        }
+      }
+      const links = [...panel.html.matchAll(/href="([^"#]+)"/g)]
+        .map((match) => new URL(match[1].replaceAll("&amp;", "&"), "https://yuna.team"))
+        .filter((url) => /^\/lesson-plan-(dev|security|ops|publicity|public)\.html$/.test(url.pathname));
+      assert.equal(links.length, 5, "the four departments and public lessons all have an entry");
+      assert.ok(links.every((url) => url.searchParams.get("term") === term.id));
+    }
+  });
+
+  it("opens the requested historical semester and falls back to the latest for empty or unknown IDs", () => {
+    for (const [search, expected] of [
+      ["?term=spring", "spring"], ["?term=missing", "future"], ["?term=", "future"], ["", "future"],
+    ]) {
+      const html = paint(frontend("开发部", search), fixture());
+      const panels = renderedPanels(html);
+      assert.deepEqual(panels.filter((panel) => !panel.hidden).map((panel) => panel.id), [expected]);
+      const pressed = [...html.matchAll(/<button\b[^>]*data-lesson-term-button="([^"]+)"[^>]*aria-pressed="true"[^>]*>/g)];
+      assert.deepEqual(pressed.map((match) => decodeURIComponent(match[1])), [expected]);
+    }
+  });
+
+  it("switches the visible semester and URL together while preserving other query parameters and the hash", () => {
+    const context = frontend("开发部", "?source=mail&term=autumn#course-list");
+    const ids = ["autumn", "spring & 夏季"];
+    const buttons = ids.map((id, index) => {
+      const classes = new Set(index === 0 ? ["is-active"] : []);
+      const attributes = new Map([["aria-pressed", index === 0 ? "true" : "false"]]);
+      return {
+        dataset: { lessonTermButton: encodeURIComponent(id) }, classes, attributes,
+        classList: { toggle(name, active) { if (active) classes.add(name); else classes.delete(name); } },
+        setAttribute(name, value) { attributes.set(name, value); },
+        addEventListener(type, callback) { assert.equal(type, "click"); this.click = callback; },
+      };
+    });
+    const panels = ids.map((id, index) => ({ dataset: { lessonTermPanel: id }, hidden: index !== 0 }));
+    context.bindLessonPlanFilters({
+      querySelectorAll: (selector) => selector === "[data-lesson-term-button]" ? buttons : panels,
+    });
+    buttons[1].click();
+    assert.deepEqual(panels.map((panel) => panel.hidden), [true, false]);
+    assert.deepEqual(buttons.map((button) => button.attributes.get("aria-pressed")), ["false", "true"]);
+    assert.deepEqual(buttons.map((button) => button.classes.has("is-active")), [false, true]);
+    assert.equal(context.window.location.searchParams.get("term"), ids[1]);
+    assert.equal(context.window.location.searchParams.get("source"), "mail");
+    assert.equal(context.window.location.hash, "#course-list");
+    assert.equal(context.window.history.replacements.length, 1);
+    buttons[0].click();
+    assert.deepEqual(panels.map((panel) => panel.hidden), [false, true]);
+    assert.equal(context.window.location.searchParams.get("term"), "autumn");
+  });
+
+  it("keeps each highlighted course inside its own semester panel", () => {
+    const context = frontend("开发部");
+    context.lessonToday = () => "2026-10-04";
+    const value = fixture();
+    value.terms[0].lessons = [course("autumn-next", "开发部", { date: "2026-10-10" })];
+    value.terms[1].lessons = [course("spring-latest", "开发部", { date: "2026-04-10", status: "completed" })];
+    const html = paint(context, value);
+    const panels = renderedPanels(html);
+    const highlightedCourse = /<article\b[^>]*class="(?:[^"]*\s)?lesson-highlight(?:\s[^"]*)?"[^>]*>/;
+    assert.doesNotMatch(html.slice(0, html.indexOf(panels[0].html)), highlightedCourse);
+    for (const [id, own, other] of [
+      ["autumn", "autumn-next", "spring-latest"], ["spring", "spring-latest", "autumn-next"],
+    ]) {
+      const panel = panels.find((item) => item.id === id);
+      assert.match(panel.html, highlightedCourse);
+      assert.ok(panel.html.includes(`${own} 课程`));
+      assert.ok(!panel.html.includes(`${other} 课程`));
+    }
+    assert.doesNotMatch(panels.find((panel) => panel.id === "future").html, highlightedCourse);
+  });
+
+  it("highlights only planned upcoming courses and excludes cancelled courses from the latest fallback", () => {
+    const context = frontend();
+    context.lessonToday = () => "2026-10-04";
+    const term = { label: "本学期", lessons: [
+      course("already-completed", "开发部", { date: "2026-10-04", status: "completed" }),
+      course("cancelled-next", "开发部", { date: "2026-10-05", status: "cancelled" }),
+      course("planned-later", "开发部", { date: "2026-10-06", startTime: "20:00" }),
+      course("planned-next", "开发部", { date: "2026-10-06", startTime: "19:00" }),
+      course("cancelled-latest", "开发部", { date: "2026-10-03", status: "cancelled" }),
+      course("completed-latest", "开发部", { date: "2026-10-02", status: "completed" }),
+    ] };
+    const upcoming = context.highlightLesson({ terms: [term] });
+    assert.equal(upcoming.lesson.id, "planned-next");
+    assert.equal(upcoming.upcoming, true);
+    term.lessons = term.lessons.filter((lesson) => lesson.status !== "planned");
+    const today = context.highlightLesson({ terms: [term] });
+    assert.equal(today.lesson.id, "already-completed");
+    assert.equal(today.upcoming, false, "today's completed course is recent, not upcoming");
+    term.lessons = term.lessons.filter((lesson) => lesson.id !== "already-completed");
+    const latest = context.highlightLesson({ terms: [term] });
+    assert.equal(latest.lesson.id, "completed-latest");
+    assert.equal(latest.upcoming, false);
+    term.lessons = term.lessons.filter((lesson) => lesson.id !== "completed-latest");
+    assert.equal(context.highlightLesson({ terms: [term] }), null);
+  });
+
+  it("marks only one next course when departments share a topic and date", () => {
+    const context = frontend();
+    context.lessonToday = () => "2026-10-04";
+    const html = paint(context, { terms: [{
+      id: "shared-date", label: "本学期", lessons: [
+        course("dev-intro", "开发部", { topic: "入门介绍", date: "2026-10-10", startTime: "19:00", endTime: "20:00" }),
+        course("security-intro", "网络安全部", { topic: "入门介绍", date: "2026-10-10", startTime: "20:00", endTime: "21:00" }),
+      ],
+    }] });
+    const next = [...html.matchAll(/<li\b[^>]*class="[^"]*\bis-next\b[^"]*"[^>]*>/g)];
+    assert.equal(next.length, 1);
+    assert.match(next[0][0], /data-lesson-department="开发部"/);
+  });
+
   it("puts the same exact department in every subscription, download, and copy URL", () => {
     const context = frontend();
     const full = context.normalizeLessonPlan(fixture());
@@ -334,6 +519,8 @@ describe("department lesson plans", () => {
     const department = "网络安全部";
     const scoped = context.lessonPlanForDepartment(full, department);
     const html = context.renderLessonSubscription(scoped.terms[0], department);
+    assert.match(html, /<details\b[^>]*class="(?:[^"]*\s)?lesson-subscription(?:\s[^"]*)?"/);
+    assert.match(html, /<summary\b/);
     const urls = calendarUrls(html);
     assert.equal(urls.length, 4);
     assert.ok(urls.some((url) => url.protocol === "webcal:"));
