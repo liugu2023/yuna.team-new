@@ -71,6 +71,74 @@ describe("lesson calendar", () => {
     assert.equal(events(render(save(old), "legacy-term-0")).length, 0);
   });
 
+  it("filters department subscriptions while preserving the combined calendar", () => {
+    const content = save(plan([
+      lesson(), lesson({ id: "security", topic: "安全基础", department: "网络安全部" }),
+      lesson({ id: "public", topic: "公开分享", department: "公开课" }),
+    ]));
+    assert.equal(events(render(content, "term-one")).length, 3);
+    const development = render(content, "term-one", "https://yuna.team", "开发部");
+    assert.equal(events(development).length, 1);
+    assert.match(unfold(development), /X-WR-CALNAME:2026 届 · 开发部 · 课表/);
+    assert.match(development, /URL:https:\/\/yuna.team\/lesson-plan-dev/);
+    assert.doesNotMatch(development, /安全基础|公开分享/);
+    const publicCalendar = render(content, "term-one", "https://yuna.team", "公开课");
+    assert.equal(events(publicCalendar).length, 1);
+    assert.equal(events(render(content, "term-one", undefined, "运维部")).length, 0);
+    assert.equal(render(content, "missing", undefined, "开发部"), null);
+    assert.throws(() => render(content, "term-one", undefined, "不存在的部门"), /部门名称/);
+  });
+
+  it("preserves department semester themes and rejects malformed theme maps", () => {
+    const value = plan();
+    value.terms[0].departmentThemes = { "开发部": "从网页到完整应用", "网络安全部": "Web 安全基础", "运维部": "" };
+    const first = save(value);
+    assert.deepEqual(JSON.parse(first).terms[0].departmentThemes, value.terms[0].departmentThemes);
+    const before = render(first, "term-one");
+    value.terms[0].departmentThemes["开发部"] = "新的学期主题";
+    const second = save(value, first, later);
+    assert.equal(JSON.parse(second).terms[0].departmentThemes["开发部"], "新的学期主题");
+    assert.equal(render(second, "term-one"), before);
+    for (const themes of [null, [], "学期主题", { "开发部": 42 }, { "": "主题" }]) {
+      value.terms[0].departmentThemes = themes;
+      assert.throws(() => save(value), /学期授课主题格式无效/);
+    }
+  });
+
+  it("migrates old snapshots and cancels moved lessons in their previous department", () => {
+    const original = plan();
+    const legacy = JSON.parse(save(original));
+    delete legacy.calendarEvents[0].department;
+    delete legacy.calendarEvents[0].previousDepartments;
+    const first = JSON.stringify(legacy);
+    const oldEvent = events(render(first, "term-one", undefined, "开发部"))[0];
+    assert.equal(property(oldEvent, "STATUS"), "CONFIRMED");
+    const next = structuredClone(original);
+    next.terms[0].lessons[0].department = "运维部";
+    const moved = save(next, first, later);
+    const previous = events(render(moved, "term-one", undefined, "开发部"))[0];
+    const current = events(render(moved, "term-one", undefined, "运维部"))[0];
+    assert.equal(property(previous, "STATUS"), "CANCELLED");
+    assert.equal(property(previous, "TRANSP"), "TRANSPARENT");
+    assert.equal(property(previous, "UID"), property(oldEvent, "UID"));
+    assert.ok(Number(property(previous, "SEQUENCE")) > Number(property(oldEvent, "SEQUENCE")));
+    assert.equal(property(current, "UID"), property(oldEvent, "UID"));
+    assert.equal(property(current, "STATUS"), "CONFIRMED");
+    assert.equal(events(render(moved, "term-one")).length, 1);
+    assert.equal(property(events(render(moved, "term-one"))[0], "STATUS"), "CONFIRMED");
+    const unchanged = save(next, moved, "2026-10-03T01:02:03.000Z");
+    assert.equal(render(unchanged, "term-one", undefined, "开发部"), render(moved, "term-one", undefined, "开发部"));
+    const restored = save(original, unchanged, "2026-10-04T01:02:03.000Z");
+    assert.equal(property(events(render(restored, "term-one", undefined, "开发部"))[0], "STATUS"), "CONFIRMED");
+    assert.equal(property(events(render(restored, "term-one", undefined, "运维部"))[0], "STATUS"), "CANCELLED");
+    const removed = save({ terms: [] }, restored, "2026-10-05T01:02:03.000Z");
+    for (const department of ["开发部", "运维部"]) {
+      assert.equal(property(events(render(removed, "term-one", undefined, department))[0], "STATUS"), "CANCELLED");
+    }
+    const legacyRemoved = save({ terms: [] }, first, later);
+    assert.equal(property(events(render(legacyRemoved, "term-one", undefined, "开发部"))[0], "STATUS"), "CANCELLED");
+  });
+
   it("rejects impossible dates, clock values, and backwards intervals", () => {
     for (const override of [
       { date: "2026-02-29" }, { date: "2026-04-31" }, { date: "2026-13-01" },
@@ -196,7 +264,7 @@ describe("lesson calendar", () => {
   });
 
   it("serves matching GET and HEAD headers, conditional requests and explicit endpoint failures", async () => {
-    const content = save(plan());
+    const content = save(plan([lesson(), lesson({ id: "ops", topic: "Linux", department: "运维部" })]));
     const record = { key: "lesson-plan", kind: "json", title: "课表", content, updated_at: now };
     const request = async (query = "?term=term-one", value = record, headers = {}, method = "GET") => (method === "HEAD" ? onRequestHead : onRequestGet)({
       request: new Request(`https://yuna.team/api/lesson-calendar.ics${query}`, { headers, method }),
@@ -212,7 +280,14 @@ describe("lesson calendar", () => {
     assert.ok(response.headers.get("cache-control"));
     const etag = response.headers.get("etag");
     assert.ok(etag);
-    assert.equal(events(await response.text()).length, 1);
+    assert.equal(events(await response.text()).length, 2);
+    const departmentResponse = await request("?term=term-one&department=开发部");
+    assert.equal(departmentResponse.status, 200);
+    assert.equal(events(await departmentResponse.text()).length, 1);
+    const departmentEtag = departmentResponse.headers.get("etag");
+    assert.notEqual(departmentEtag, etag);
+    assert.equal((await request("?term=term-one&department=开发部", record, { "if-none-match": departmentEtag })).status, 304);
+    assert.equal((await request("?term=term-one&department=运维部", record, { "if-none-match": departmentEtag })).status, 200);
     const unchanged = await request("?term=term-one", record, { "if-none-match": etag });
     assert.equal(unchanged.status, 304);
     assert.equal(await unchanged.text(), "");
@@ -227,6 +302,11 @@ describe("lesson calendar", () => {
 
     for (const [query, value, headers, status] of [
       ["?term=term-one", record, {}, 200],
+      ["?term=term-one&department=开发部", record, {}, 200],
+      ["?term=term-one&department=开发部", record, { "if-none-match": departmentEtag }, 304],
+      ["?term=term-one&department=公开课", record, {}, 200],
+      ["?term=term-one&department=unknown", record, {}, 400],
+      ["?term=term-one&department=", record, {}, 400],
       ["?term=term-one", record, { "if-none-match": etag }, 304],
       ["?term=term-one", record, { "if-none-match": `"different", W/${etag}` }, 304],
       ["?term=term-one", record, { "if-none-match": "*" }, 304],
