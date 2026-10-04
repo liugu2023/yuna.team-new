@@ -1,5 +1,5 @@
 /* pages/lesson.css —— 授课计划（body.page-lesson），v2。
-   结构：页头（+ KPI）→ 下一次课大卡（日期大字 + 倒计时）→ 届次/部门胶囊 → 课程时间线 → 编辑弹窗。
+   结构：页头（+ KPI）→ 部门入口 → 下一次课大卡 → 学期切换与部门主题 → 课程时间线 → 编辑弹窗。
    状态只用品牌蓝阶与灰阶区分：待授课 = 空心蓝、已完成 = 实心浅蓝、已取消 = 灰 + 删除线。 */
 
 /* =========================================================
@@ -9,6 +9,103 @@
 .page-lesson .lesson-plan-actions { margin-top: var(--space-4); }
 .page-lesson .lesson-kpi strong { font-variant-numeric: tabular-nums; }
 .page-lesson .page-main { padding-top: var(--space-5); }
+
+/* 部门入口与独立课表导航 */
+.page-lesson .lesson-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+  color: var(--c-text-3);
+  font-size: var(--fs-sm);
+}
+.page-lesson .lesson-crumbs a { color: var(--c-text-2); }
+.page-lesson .lesson-crumbs a:hover { color: var(--c-brand-strong); }
+.page-lesson .lesson-department-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-bottom: var(--space-5);
+}
+.page-lesson .lesson-department-nav a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-pill);
+  background: var(--c-surface);
+  color: var(--c-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  transition: border-color var(--motion), color var(--motion), background-color var(--motion);
+}
+.page-lesson .lesson-department-nav a:hover,
+.page-lesson .lesson-department-nav a[aria-current="page"] {
+  border-color: rgba(var(--brand-rgb), .3);
+  background: var(--c-brand-soft);
+  color: var(--c-brand-strong);
+}
+.page-lesson [data-lesson-department-overview]:not(:empty) { margin-bottom: var(--space-8); }
+.page-lesson .lesson-department-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.page-lesson .lesson-department-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-lg);
+  background: linear-gradient(180deg, var(--blue-50), var(--c-surface) 65%);
+  box-shadow: var(--shadow-xs);
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+  transition: border-color var(--motion), box-shadow var(--motion);
+}
+.page-lesson .lesson-department-card:hover {
+  border-color: rgba(var(--brand-rgb), .35);
+  box-shadow: var(--shadow-sm);
+}
+.page-lesson .lesson-department-card .eyebrow { margin: 0; }
+.page-lesson .lesson-department-card h2 { font-size: var(--fs-xl); letter-spacing: var(--tracking-heading); }
+.page-lesson .lesson-department-card p { margin: 0; color: var(--c-text-2); }
+.page-lesson .lesson-department-card .meta {
+  margin-top: auto;
+  padding-top: var(--space-2);
+  color: var(--c-text-3);
+  font-size: var(--fs-xs);
+}
+.page-lesson .lesson-department-card .arrow-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--c-brand-strong);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+/* 当前部门的学期授课主题 */
+.page-lesson .lesson-term-theme {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+  padding: var(--space-5);
+  border: 1px solid rgba(var(--brand-rgb), .2);
+  border-left: 3px solid var(--c-brand);
+  border-radius: var(--r-lg);
+  background: linear-gradient(110deg, var(--blue-50), var(--c-surface));
+  overflow-wrap: anywhere;
+}
+.page-lesson .lesson-term-theme .eyebrow { margin: 0; }
+.page-lesson .lesson-term-theme h3 { font-size: var(--fs-xl); letter-spacing: var(--tracking-heading); white-space: pre-line; }
+.page-lesson .lesson-term-theme p { margin: 0; color: var(--c-text-2); white-space: pre-line; }
 
 /* =========================================================
    下一次课大卡：浅色品牌带
@@ -227,7 +324,7 @@
 }
 
 /* =========================================================
-   工具栏：届次分段胶囊 + 部门筛选胶囊
+   工具栏：学期 / 届次切换
    ========================================================= */
 .page-lesson .lesson-plan-toolbar {
   display: flex;
@@ -468,6 +565,25 @@
 .page-lesson .modal-overlay[data-lesson-plan-editor] .modal { max-width: 900px; }
 .page-lesson .lesson-plan-editor [data-lesson-plan-terms] { display: grid; gap: var(--space-5); }
 
+.page-lesson .lesson-editor-themes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.page-lesson .lesson-editor-theme {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-md);
+  background: var(--c-surface-2);
+}
+.page-lesson .lesson-editor-theme h4 { font-size: var(--fs-base); }
+.page-lesson .lesson-editor-theme textarea.admin-input { min-height: 90px; resize: vertical; }
+
 .page-lesson .lesson-term-editor {
   display: grid;
   gap: var(--space-4);
@@ -559,12 +675,19 @@
    断点
    ========================================================= */
 @media (max-width: 1024px) {
+  .page-lesson .lesson-department-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .page-lesson .lesson-highlight { grid-template-columns: 180px minmax(0, 1fr); }
   .page-lesson .lesson-term-adder { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .page-lesson .lesson-term-adder .btn { grid-column: 1 / -1; justify-self: start; }
 }
 
 @media (max-width: 720px) {
+  .page-lesson .lesson-department-grid,
+  .page-lesson .lesson-editor-themes { grid-template-columns: 1fr; }
+  .page-lesson .lesson-department-card,
+  .page-lesson .lesson-term-theme { padding: var(--space-4); }
+  .page-lesson .lesson-department-nav { gap: var(--space-2); }
+  .page-lesson .lesson-department-nav a { padding-inline: var(--space-3); }
   .page-lesson .lesson-highlight {
     grid-template-columns: 1fr;
     gap: var(--space-5);

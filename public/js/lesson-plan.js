@@ -15,6 +15,59 @@ const LESSON_STATUS_LABELS = {
 
 // 协会四个部门加公开课，顺序与部门一览页一致。
 const LESSON_DEPARTMENTS = ["开发部", "网络安全部", "运维部", "组宣部", "公开课"];
+const LESSON_DEPARTMENT_PAGES = ["dev", "security", "ops", "publicity", "public"];
+
+function lessonPageDepartment() {
+  return document.body.dataset.lessonDepartment || "";
+}
+
+function normalizeLessonDepartmentThemes(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value)
+    .filter(([, theme]) => typeof theme === "string" && theme.trim())
+    .map(([department, theme]) => [department, theme.trim()]));
+}
+
+function lessonPlanForDepartment(plan, department) {
+  if (!department) return plan;
+  return {
+    ...plan,
+    terms: plan.terms.map((term) => ({
+      ...term,
+      lessons: term.lessons.filter((lesson) => lesson.department === department),
+    })),
+  };
+}
+
+// 部门页只改本部门的主题与课次；同一学期的其它部门数据保持完整。
+function mergeDepartmentLessonPlan(plan, editedPlan, department) {
+  const editedById = new Map(editedPlan.terms.map((term) => [term.id, term]));
+  const existingIds = new Set(plan.terms.map((term) => term.id));
+  const existingTerms = sortedLessonTerms(plan).map((term) => {
+    const edited = editedById.get(term.id);
+    const departmentThemes = { ...term.departmentThemes };
+    delete departmentThemes[department];
+    const theme = edited?.departmentThemes?.[department];
+    if (theme) departmentThemes[department] = theme;
+    return {
+      ...term,
+      departmentThemes,
+      lessons: [
+        ...term.lessons.filter((lesson) => lesson.department !== department),
+        ...(edited?.lessons || []).filter((lesson) => lesson.department === department),
+      ],
+    };
+  });
+  const addedTerms = editedPlan.terms.filter((term) => !existingIds.has(term.id));
+  const newestOrder = Math.max(0, ...plan.terms.map((term) => term.order || 0));
+  const newTerms = addedTerms.map((term, index) => ({
+    ...term,
+    order: newestOrder + addedTerms.length - index,
+    departmentThemes: normalizeLessonDepartmentThemes({ [department]: term.departmentThemes?.[department] }),
+    lessons: term.lessons.filter((lesson) => lesson.department === department),
+  }));
+  return { ...plan, terms: [...newTerms, ...existingTerms] };
+}
 
 // D1 里没有记录（或内容为空/解析失败）时使用的兜底数据：标题是文案，terms 为空则渲染兜底提示。
 function defaultLessonPlan() {
@@ -63,6 +116,7 @@ function normalizeLessonPlan(value) {
         id: String(rawTerm.id || `legacy-term-${termIndex}`),
         label: String(rawTerm.label || "").trim(),
         subtitle: String(rawTerm.subtitle || "").trim(),
+        departmentThemes: normalizeLessonDepartmentThemes(rawTerm.departmentThemes),
         order: Number.isFinite(Number(rawTerm.order)) ? Number(rawTerm.order) : 0,
         editedOrder: 0,
         lessons,
@@ -112,7 +166,7 @@ function lessonDateWithWeekday(date) {
 }
 
 function lessonPlanHasContent(plan) {
-  return plan.terms.some((term) => term.lessons.length > 0);
+  return plan.terms.length > 0;
 }
 
 function termLessonCount(term) {
@@ -166,6 +220,8 @@ async function loadLessonPlan() {
 async function renderLessonPlan() {
   const container = document.querySelector("[data-lesson-plan]");
   if (!container) return;
+  // 加载失败时也保留各部门页面的入口。
+  paintLessonDepartmentOverview(defaultLessonPlan());
 
   let plan;
   try {
@@ -197,7 +253,8 @@ async function attachLessonPlanEditor(container, plan) {
   slot.hidden = false;
   const emptyHint = container.querySelector("[data-lesson-plan-empty-hint]");
   if (emptyHint) emptyHint.hidden = false;
-  slot.innerHTML = '<button type="button" class="btn secondary compact" data-edit-lesson-plan>编辑授课计划</button>';
+  const department = lessonPageDepartment();
+  slot.innerHTML = `<button type="button" class="btn secondary compact" data-edit-lesson-plan>编辑${escapeHtml(department)}授课计划</button>`;
   slot.querySelector("[data-edit-lesson-plan]")?.addEventListener("click", () => {
     openLessonPlanEditor(plan, (nextPlan) => {
       plan = nextPlan;
@@ -206,10 +263,38 @@ async function attachLessonPlanEditor(container, plan) {
   });
 }
 
-function paintLessonPlan(container, plan) {
+function paintLessonDepartmentOverview(plan) {
+  const slot = document.querySelector("[data-lesson-department-overview]");
+  if (!slot) return;
+  const term = sortedLessonTerms(plan)[0];
+  slot.innerHTML = `<div class="lesson-department-grid">${LESSON_DEPARTMENTS.map((department, index) => {
+    const lessons = term?.lessons.filter((lesson) => lesson.department === department) || [];
+    const theme = term?.departmentThemes?.[department];
+    return `<article class="lesson-department-card">
+      <p class="eyebrow">${escapeHtml(term?.label || "学期计划")}</p>
+      <h2>${escapeHtml(department)}</h2>
+      <p>${theme ? escapeHtml(theme) : "本学期授课主题待公布"}</p>
+      <p class="meta">${lessons.length ? `已安排 ${lessons.length} 次课` : "课次安排待更新"}</p>
+      <a class="arrow-link" href="/lesson-plan-${LESSON_DEPARTMENT_PAGES[index]}.html">查看${escapeHtml(department)}课表<span class="arrow" aria-hidden="true"></span></a>
+    </article>`;
+  }).join("")}</div>`;
+}
+
+function renderLessonTermThemes(term, department) {
+  const departments = department ? [department] : LESSON_DEPARTMENTS.filter((name) => term.departmentThemes?.[name]);
+  return departments.map((name) => `<section class="lesson-term-theme" aria-label="${escapeHtml(name)}学期授课主题">
+    <p class="eyebrow">${escapeHtml(name)} · 学期授课主题</p>
+    <h3>${escapeHtml(term.departmentThemes?.[name] || "本学期授课主题待公布")}</h3>
+  </section>`).join("");
+}
+
+function paintLessonPlan(container, fullPlan) {
+  const department = lessonPageDepartment();
+  const plan = lessonPlanForDepartment(fullPlan, department);
+  paintLessonDepartmentOverview(fullPlan);
   paintLessonKpi(plan);
   if (!lessonPlanHasContent(plan)) {
-    container.innerHTML = lessonPlanEmptyHtml();
+    container.innerHTML = lessonPlanEmptyHtml(department);
     // 空状态是 JS 插入的文案块（lesson-plan-empty），插入后补一次读取与编辑按钮绑定。
     window.blog.renderEditableBlocks?.();
     return;
@@ -224,7 +309,7 @@ function paintLessonPlan(container, plan) {
     ${renderLessonHighlight(highlight)}
     <div class="lesson-plan-toolbar">
       <div class="lesson-toolbar-group">
-        <span class="lesson-toolbar-label" id="lesson-term-label">届次</span>
+        <span class="lesson-toolbar-label" id="lesson-term-label">学期 / 届次</span>
         <div class="team-term-switcher" role="group" aria-labelledby="lesson-term-label">
           ${terms
             .map((term) => {
@@ -233,13 +318,6 @@ function paintLessonPlan(container, plan) {
               return `<button class="team-term-button${active ? " is-active" : ""}" type="button" data-lesson-term-button="${escapeHtml(encodeURIComponent(term.id))}" aria-pressed="${active ? "true" : "false"}">${escapeHtml(term.label)}<span>${count ? `${count.toLocaleString("zh-CN")} 次` : "暂无排课"}</span></button>`;
             })
             .join("")}
-        </div>
-      </div>
-      <div class="lesson-toolbar-group">
-        <span class="lesson-toolbar-label" id="lesson-department-label">部门</span>
-        <div class="filter-chips lesson-department-filter" role="group" aria-labelledby="lesson-department-label" data-lesson-department-filter>
-          <button type="button" class="filter-chip is-active" data-lesson-department-button="" aria-pressed="true">全部</button>
-          ${LESSON_DEPARTMENTS.map((department) => `<button type="button" class="filter-chip" data-lesson-department-button="${escapeHtml(department)}" aria-pressed="false">${escapeHtml(department)}</button>`).join("")}
         </div>
       </div>
     </div>
@@ -255,13 +333,14 @@ function paintLessonPlan(container, plan) {
                 ${term.subtitle ? `<p class="lesson-term-note">${escapeHtml(term.subtitle)}</p>` : ""}
                 ${lessons.length ? `<p class="lesson-term-stats">${lessonTermStats(lessons)}</p>` : ""}
               </div>
-              ${renderLessonSubscription(term)}
+              ${renderLessonTermThemes(term, department)}
+              ${renderLessonSubscription(term, department)}
               ${
                 lessons.length
                   ? `<ol class="lesson-list lesson-timeline">${lessons.map((lesson) => renderLessonCard(lesson, lessonKey(term.label, lesson) === nextKey)).join("")}</ol>`
                   : ""
               }
-              <p class="empty-state lesson-term-empty" data-lesson-empty aria-live="polite" ${lessons.length ? "hidden" : ""}>这一届还没有安排课次。</p>
+              <p class="empty-state lesson-term-empty" data-lesson-empty aria-live="polite" ${lessons.length ? "hidden" : ""}>${department ? `${escapeHtml(department)}本学期还没有安排课次。` : "本学期还没有安排课次。"}</p>
             </section>
           `;
         })
@@ -274,9 +353,10 @@ function paintLessonPlan(container, plan) {
   container.querySelectorAll(".reveal").forEach((node) => node.classList.add("visible"));
 }
 
-function renderLessonSubscription(term) {
+function renderLessonSubscription(term, department = "") {
   const url = new URL("/api/lesson-calendar.ics", window.location.origin);
   url.searchParams.set("term", term.id);
+  if (department) url.searchParams.set("department", department);
   const calendarUrl = url.href;
   const webcalUrl = calendarUrl.replace(/^https?:/, "webcal:");
   const confirmedCount = term.lessons.filter((lesson) => lesson.status !== "cancelled"
@@ -289,7 +369,7 @@ function renderLessonSubscription(term) {
       <button type="button" class="btn ghost compact" data-copy-lesson-calendar="${escapeHtml(calendarUrl)}">复制订阅链接</button>
       <a class="btn ghost compact" href="${escapeHtml(calendarUrl)}" download="${escapeHtml(`lessons-${term.id}.ics`)}">下载日历文件</a>
     </div>
-    <p class="meta">订阅包含本届所有部门的课程，仅加入日期和起止时间已确认的课次；待定课程确认时间后会自动加入。课程时间以北京时间为准，更新频率由日历应用决定。</p>
+    <p class="meta">订阅包含本学期${department ? escapeHtml(department) : "所有部门"}的课程，仅加入日期和起止时间已确认的课次；待定课程确认时间后会自动加入。课程时间以北京时间为准，更新频率由日历应用决定。</p>
     <p class="meta">若无法直接订阅，请复制链接，在日历应用中选择「通过网址订阅」。也可下载日历文件后导入，但单次导入不会持续更新。</p>
     ${url.protocol === "http:" ? '<p class="meta">当前为 HTTP 预览地址。若直接订阅失败，请复制订阅链接后添加；部分日历应用会将直接唤起的链接改用 HTTPS。</p>' : ""}
     <label class="lesson-subscription-fallback" hidden>订阅地址（可手动复制）<input class="admin-input" type="url" readonly value="${escapeHtml(calendarUrl)}" /></label>
@@ -355,13 +435,13 @@ function paintLessonKpi(plan) {
   slot.hidden = false;
 }
 
-function lessonPlanEmptyHtml() {
+function lessonPlanEmptyHtml(department = "") {
   // 兜底文案：数据没入库时访客看到的是这段静态说明（可在页内编辑，块名 lesson-plan-empty），管理员额外看到操作指引。
   return `
-    <article class="lesson-plan-empty reveal visible" data-editable-block="lesson-plan-empty" data-editable-title="授课计划：还没排课时的说明">
+    <article class="lesson-plan-empty reveal visible" data-editable-block="lesson-plan-${department ? LESSON_DEPARTMENT_PAGES[LESSON_DEPARTMENTS.indexOf(department)] + "-" : ""}empty" data-editable-title="${escapeHtml(department)}授课计划：还没排课时的说明">
       <span class="lesson-plan-empty-mark" aria-hidden="true"></span>
-      <h2 data-block-field="title">还没排课。</h2>
-      <p data-block-field="body">新学期的课表定下来就会更新在这一页。眼下想看点东西的话，往期的课件和录播都在知识库里。</p>
+      <h2 data-block-field="title">${department ? `${escapeHtml(department)}的学期计划正在整理。` : "还没排课。"}</h2>
+      <p data-block-field="body">${department ? `${escapeHtml(department)}的学期授课主题和课次安排会更新在这一页。` : "新学期的课表定下来就会更新在这一页。"}往期的课件和录播可以先到知识库查看。</p>
       <div class="hero-actions">
         <a class="btn primary" href="https://docs.yuna.team/" target="_blank" rel="noopener" data-block-field="primaryAction" data-block-href data-block-label="主按钮">去知识库看往期<span class="arrow" aria-hidden="true"></span></a>
         <a class="btn secondary" href="/departments.html" data-block-field="secondaryAction" data-block-href data-block-label="次按钮">先看看各部门在做什么</a>
@@ -501,49 +581,16 @@ function renderLessonLinks(links) {
 function bindLessonPlanFilters(container) {
   const buttons = Array.from(container.querySelectorAll("[data-lesson-term-button]"));
   const panels = Array.from(container.querySelectorAll("[data-lesson-term-panel]"));
-  const departmentButtons = Array.from(container.querySelectorAll("[data-lesson-department-button]"));
-
-  // 届次与部门两个筛选条件叠加生效：先切届次，再在届次内按部门过滤课次。
-  const applyFilters = () => {
-    const activeTerm = buttons.find((button) => button.classList.contains("is-active"))?.dataset.lessonTermButton || "";
-    const activeLabel = activeTerm ? decodeURIComponent(activeTerm) : "";
-    const department = departmentButtons.find((button) => button.classList.contains("is-active"))?.dataset.lessonDepartmentButton || "";
-
-    panels.forEach((panel) => {
-      const active = panel.dataset.lessonTermPanel === activeLabel;
-      panel.hidden = !active;
-      if (!active) return;
-
-      let visible = 0;
-      const total = panel.querySelectorAll("[data-lesson-department]").length;
-      panel.querySelectorAll("[data-lesson-department]").forEach((card) => {
-        const match = !department || card.dataset.lessonDepartment === department;
-        card.hidden = !match;
-        if (match) visible += 1;
-      });
-
-      const empty = panel.querySelector("[data-lesson-empty]");
-      if (!empty) return;
-      empty.hidden = visible > 0;
-      if (total === 0) empty.textContent = "这一届还没有安排课次。";
-      else if (department) empty.textContent = `这一届「${department}」还没有安排课次，换个部门看看？`;
-      else empty.textContent = "这一届还没有安排课次。";
-    });
-  };
-
-  const activate = (group, button) => {
-    group.forEach((item) => {
+  buttons.forEach((button) => button.addEventListener("click", () => {
+    buttons.forEach((item) => {
       const active = item === button;
       item.classList.toggle("is-active", active);
       item.setAttribute("aria-pressed", active ? "true" : "false");
     });
-    applyFilters();
-  };
-
-  buttons.forEach((button) => button.addEventListener("click", () => activate(buttons, button)));
-  departmentButtons.forEach((button) => button.addEventListener("click", () => activate(departmentButtons, button)));
-
-  applyFilters();
+    panels.forEach((panel) => {
+      panel.hidden = panel.dataset.lessonTermPanel !== decodeURIComponent(button.dataset.lessonTermButton);
+    });
+  }));
 }
 
 // ===== 授课计划：admin 内联编辑 =====
@@ -560,8 +607,9 @@ function ensureLessonPlanEditorModal() {
     <div class="modal" role="dialog" aria-modal="true" aria-label="授课计划编辑器">
       <div class="modal-head">
         <div>
-          <h2>编辑授课计划</h2>
+          <h2 data-lesson-editor-heading>编辑授课计划</h2>
           <p class="meta">日期和起止时间全部确定后，课程才会加入日历订阅。所有时间均为北京时间。</p>
+          <p class="meta" data-lesson-editor-scope></p>
         </div>
         <button type="button" class="icon-button" data-lesson-plan-close aria-label="关闭编辑器">×</button>
       </div>
@@ -595,31 +643,36 @@ function ensureLessonPlanEditorModal() {
   return modal;
 }
 
-function lessonEditorTermHtml(term) {
+function lessonEditorTermHtml(term, department = "", existing = false) {
   const lessons = Array.isArray(term?.lessons) ? term.lessons : [];
+  const departments = department ? [department] : LESSON_DEPARTMENTS;
+  const readonly = department && existing ? " readonly" : "";
   return `
     <fieldset class="lesson-term-editor" data-lesson-term data-lesson-term-id="${escapeHtml(term?.id || crypto.randomUUID())}">
       <legend>${escapeHtml(term?.label || "新届次")}</legend>
       <div class="grid">
-        <label>届次名称<input class="admin-input" data-lesson-term-label value="${escapeHtml(term?.label || "")}" placeholder="第十届 · 2026 春" /></label>
-        <label>届次说明<input class="admin-input" data-lesson-term-note value="${escapeHtml(term?.subtitle || "")}" placeholder="选填，例如上课时间与平台" /></label>
+        <label>学期 / 届次名称<input class="admin-input" data-lesson-term-label value="${escapeHtml(term?.label || "")}" placeholder="第十届 · 2026 春"${readonly} /></label>
+        <label>公共说明<input class="admin-input" data-lesson-term-note value="${escapeHtml(term?.subtitle || "")}" placeholder="选填，例如上课时间与平台"${readonly} /></label>
+      </div>
+      <div class="lesson-editor-themes">
+        ${departments.map((name) => `<label class="lesson-editor-theme">${escapeHtml(name)} · 学期授课主题<textarea class="admin-input" data-lesson-term-theme="${escapeHtml(name)}" rows="2" placeholder="填写本部门这一学期的授课主题">${escapeHtml(term?.departmentThemes?.[name] || "")}</textarea></label>`).join("")}
       </div>
       <div class="lesson-editor-list" data-lesson-rows>
         ${
           lessons.length
-            ? lessons.map(lessonEditorRowHtml).join("")
+            ? lessons.map((lesson) => lessonEditorRowHtml(lesson, department)).join("")
             : '<p class="meta lesson-editor-empty" data-lesson-empty>这一届还没有课次，点下方按钮添加。</p>'
         }
       </div>
       <div class="editor-actions">
         <button type="button" class="btn secondary compact" data-add-lesson>添加课次</button>
-        <button type="button" class="btn danger compact" data-remove-term>删除该届次</button>
+        <button type="button" class="btn danger compact" data-remove-term>${department && existing ? "清空本部门本学期安排" : "删除该届次"}</button>
       </div>
     </fieldset>
   `;
 }
 
-function lessonEditorRowHtml(lesson = {}) {
+function lessonEditorRowHtml(lesson = {}, department = "") {
   const status = LESSON_STATUS_LABELS[lesson.status] ? lesson.status : "planned";
   const links = normalizeLessonLinks(lesson.links)
     .map((link) => `${link.label || "资料"}：${link.url}`)
@@ -651,8 +704,9 @@ function lessonEditorRowHtml(lesson = {}) {
       <div class="grid">
         <label>
           部门
-          <select class="select-input" data-lesson-department>
-            ${LESSON_DEPARTMENTS.map((department) => `<option value="${escapeHtml(department)}"${lesson.department === department ? " selected" : ""}>${escapeHtml(department)}</option>`).join("")}
+          <select class="select-input" data-lesson-department${department ? " disabled" : ""}>
+            ${!department && !LESSON_DEPARTMENTS.includes(lesson.department || "") ? `<option value="${escapeHtml(lesson.department || "")}" selected>${escapeHtml(lesson.department || "未分配部门")}</option>` : ""}
+            ${LESSON_DEPARTMENTS.map((name) => `<option value="${escapeHtml(name)}"${(department || lesson.department) === name ? " selected" : ""}>${escapeHtml(name)}</option>`).join("")}
           </select>
         </label>
         <label>
@@ -671,6 +725,8 @@ function lessonEditorRowHtml(lesson = {}) {
 
 function openLessonPlanEditor(plan, onSaved) {
   const modal = ensureLessonPlanEditorModal();
+  const department = lessonPageDepartment();
+  const scopedPlan = lessonPlanForDepartment(plan, department);
   const titleInput = modal.querySelector("[data-lesson-plan-title]");
   const termsContainer = modal.querySelector("[data-lesson-plan-terms]");
   const newTermInput = modal.querySelector("[data-lesson-plan-new-term]");
@@ -679,9 +735,14 @@ function openLessonPlanEditor(plan, onSaved) {
   const saveButton = modal.querySelector("[data-lesson-plan-save]");
 
   titleInput.value = plan.title || DEFAULT_LESSON_PLAN_TITLE;
+  titleInput.closest("label").hidden = Boolean(department);
+  modal.querySelector("[data-lesson-editor-heading]").textContent = `编辑${department}授课计划`;
+  modal.querySelector("[data-lesson-editor-scope]").textContent = department
+    ? `在这里填写${department}的学期主题与课次。学期名称和公共说明可在课表总览中修改。`
+    : "分别填写各部门的学期授课主题；公共说明会显示在所有部门页面。";
   // 倒序展示，和前台届次顺序一致，最新一届排在最前面。
-  termsContainer.innerHTML = sortedLessonTerms(plan)
-    .map((term) => lessonEditorTermHtml(term))
+  termsContainer.innerHTML = sortedLessonTerms(scopedPlan)
+    .map((term) => lessonEditorTermHtml(term, department, true))
     .join("");
   newTermInput.value = "";
   newTermNoteInput.value = "";
@@ -709,14 +770,20 @@ function openLessonPlanEditor(plan, onSaved) {
   const bindTermFieldset = (fieldset) => {
     fieldset.querySelector("[data-add-lesson]").onclick = () => {
       clearEmptyHint(fieldset);
-      fieldset.querySelector("[data-lesson-rows]").insertAdjacentHTML("beforeend", lessonEditorRowHtml());
+      fieldset.querySelector("[data-lesson-rows]").insertAdjacentHTML("beforeend", lessonEditorRowHtml({}, department));
     };
     fieldset.querySelector("[data-remove-term]").onclick = () => {
       const rows = fieldset.querySelectorAll("[data-lesson-row]").length;
       const label = fieldset.querySelector("[data-lesson-term-label]").value.trim() || "该届次";
-      if (rows && !confirm(`「${label}」下还有 ${rows} 个课次，删除后一并移除，确认删除？`)) return;
-      fieldset.remove();
-      setMessage("已移除该届次，记得点保存。");
+      if (rows && !confirm(`确认移除「${label}」${department ? department + "的主题和" : "下的"}${rows} 个课次？`)) return;
+      if (department && plan.terms.some((term) => term.id === fieldset.dataset.lessonTermId)) {
+        fieldset.querySelector("[data-lesson-rows]").innerHTML = '<p class="meta lesson-editor-empty" data-lesson-empty>本部门本学期还没有课次。</p>';
+        fieldset.querySelectorAll("[data-lesson-term-theme]").forEach((input) => { input.value = ""; });
+        setMessage("已清空本部门本学期的主题与课次，记得点保存。");
+      } else {
+        fieldset.remove();
+        setMessage("已移除该届次，记得点保存。");
+      }
     };
     fieldset.querySelector("[data-lesson-rows]").addEventListener("click", (event) => {
       const target = event.target instanceof Element ? event.target : null;
@@ -753,7 +820,7 @@ function openLessonPlanEditor(plan, onSaved) {
       return;
     }
     const holder = document.createElement("div");
-    holder.innerHTML = lessonEditorTermHtml({ label, subtitle: newTermNoteInput.value.trim(), lessons: [] });
+    holder.innerHTML = lessonEditorTermHtml({ label, subtitle: newTermNoteInput.value.trim(), lessons: [] }, department);
     const fieldset = holder.firstElementChild;
     termsContainer.prepend(fieldset);
     bindTermFieldset(fieldset);
@@ -776,6 +843,10 @@ function openLessonPlanEditor(plan, onSaved) {
       const label = fieldset.querySelector("[data-lesson-term-label]").value.trim();
       if (!label) {
         setMessage("届次名称不能为空。", true);
+        return;
+      }
+      if (terms.some((term) => term.label === label)) {
+        setMessage(`学期 / 届次「${label}」重复，请使用不同的名称。`, true);
         return;
       }
       const lessons = [];
@@ -822,23 +893,36 @@ function openLessonPlanEditor(plan, onSaved) {
           links,
         });
       }
+      const originalTerm = plan.terms.find((term) => term.id === fieldset.dataset.lessonTermId);
+      const departmentThemes = { ...originalTerm?.departmentThemes };
+      fieldset.querySelectorAll("[data-lesson-term-theme]").forEach((input) => {
+        const name = input.dataset.lessonTermTheme;
+        const theme = input.value.trim();
+        if (theme) departmentThemes[name] = theme;
+        else delete departmentThemes[name];
+      });
       terms.push({
         id: fieldset.dataset.lessonTermId,
         label,
         subtitle: fieldset.querySelector("[data-lesson-term-note]").value.trim(),
+        departmentThemes,
         lessons,
       });
     }
 
     // terms 的数组顺序就是页面顺序：编辑框里最上面那届排最前，存库后不会被标签字典序打乱。
-    const nextPlan = normalizeLessonPlan({ title: titleInput.value.trim(), terms });
-    nextPlan.terms.forEach((term, index) => {
-      term.order = nextPlan.terms.length - index;
-    });
+    let nextPlan = normalizeLessonPlan({ title: titleInput.value.trim(), terms });
     setMessage("正在保存...");
     saveButton.disabled = true;
     let saved = false;
     try {
+      if (department) {
+        nextPlan = mergeDepartmentLessonPlan(await loadLessonPlan(), nextPlan, department);
+      } else {
+        nextPlan.terms.forEach((term, index) => {
+          term.order = nextPlan.terms.length - index;
+        });
+      }
       await saveSiteJsonRecord(LESSON_PLAN_KEY, nextPlan.title, nextPlan);
       saved = true;
       onSaved?.(await loadLessonPlan());

@@ -21,7 +21,7 @@
     "cli:typecheck": "tsc -p cli/tsconfig.json --noEmit",
     "cli:test": "npm run cli:build && node scripts/test-cli.mjs",
     "cli:release:check": "node scripts/check-cli-release.mjs",
-    "lesson:test": "node scripts/test-lesson-calendar.mjs",
+    "lesson:test": "node --test scripts/test-lesson-calendar.mjs scripts/test-lesson-departments.mjs",
     "styles:check": "node scripts/check-css.mjs",
     "scripts:check": "node scripts/check-scripts.mjs"
   },
