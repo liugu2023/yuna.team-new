@@ -6,6 +6,7 @@ import { createPacketController } from "../games/packet-controller.js";
 import { loadPacketRecords, savePacketResultOutcome } from "../games/packet-records.js";
 import { MIN_COLUMNS, MIN_ROWS, renderPacketFrame } from "../games/packet-renderer.js";
 import { runTerminalSession } from "../games/terminal-session.js";
+import { dailyShiftSeed, runOncall } from "./play-oncall.js";
 
 function snapshot(game: GameState) {
   return {
@@ -17,9 +18,11 @@ function snapshot(game: GameState) {
 }
 
 export async function runPlay(ctx: CommandContext): Promise<void> {
-  if (ctx.positionals[0] !== "packet") throw new UsageError("目前只有数据包冒险：yuna play packet。用 --help 查看玩法。");
-  const seed = (ctx.flags.seed ?? randomBytes(3).toString("hex")).trim();
+  if (!["packet", "oncall"].includes(ctx.positionals[0] ?? "")) throw new UsageError("请选择数据包冒险 yuna play packet，或机房值班 yuna play oncall。用 --help 查看玩法。");
+  if (ctx.flags.daily && ctx.flags.seed !== undefined) throw new UsageError("--seed 与 --daily 只能二选一；--daily 会按北京时间生成当天局名。");
+  const seed = (ctx.flags.daily ? dailyShiftSeed() : ctx.flags.seed ?? randomBytes(3).toString("hex")).trim();
   if (!seed || seed.length > 64 || /[\u0000-\u001f\u007f-\u009f]/.test(seed)) throw new UsageError("地图名字需要 1–64 个字符，不能含换行等特殊控制符。");
+  if (ctx.positionals[0] === "oncall") return runOncall(ctx, seed);
   const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY && process.stdin.setRawMode);
 
   if (ctx.flags.json) {

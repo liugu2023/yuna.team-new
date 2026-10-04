@@ -79,6 +79,26 @@ node cli/bin/yuna.mjs doctor --proxy http://127.0.0.1:7890 --json
 
 诊断通过返回 `0`，配置或接口检查失败返回 `1`；`doctor --json` 的诊断结果（包括检查失败）写入 stdout，并提供稳定的错误分类。参数语法错误仍沿用普通命令的 stderr 用法提示。
 
+## 今晚别宕机（运维部试玩版）
+
+从当前源码构建试玩：
+
+```bash
+npm run cli:build
+node cli/bin/yuna.mjs play oncall --seed yuna
+node cli/bin/yuna.mjs play oncall --scenario live --difficulty hard --seed hot-night
+node cli/bin/yuna.mjs play oncall --scenario archive --seed library
+node cli/bin/yuna.mjs play oncall --daily
+```
+
+你负责协会活动上线的十回合值班。每回合有两次操作，用 `1`–`6` 扩容、清盘、散热、修复、备份或限流，再按 Enter 结算；健康归零则服务下线。也可用方向键选择行动，查看执行后的预测，再按 Space 执行。`Z` 撤销本回合最近一次操作，结算后不能撤销。停着思考不会消耗资源。
+
+场景选项 `--scenario` 支持 `welcome`（招新）、`live`（直播）和 `archive`（资料归档）；难度 `--difficulty` 支持 `normal`（标准）和 `hard`（挑战），默认招新标准。场景、难度和种子相同时，事件相同。`--daily` 按北京时间生成当天固定局名（如 `daily-2026-10-04`），同一天所有人面对同一班次，与 `--seed` 二选一。扩容会增加后续发热和维护费；设备故障可修复，数据事故可用备份抵挡，热浪会削弱散热效果。根据事件、下一轮预告和预算预测调整行动，避免只顾当前容量。
+
+`H` 查看分页规则；`V` 打开逐轮复盘，方向键查看每轮操作、损伤来源与预算变化。`R` 重玩同一局，`N` 换一局，已有进度时再按同一键确认；`Q` 退出。至少需要 64 列 × 24 行的终端，窗口变小时暂停操作。
+
+界面按场景配色，标题栏实时显示得分与历史最佳，交班报告包含健康曲线，刷新最佳时标注新纪录。结束报告包含评价、得分明细和本地成绩对比。胜负结果按场景、难度和种子独立记录到 CLI 缓存目录的 `games/oncall-v2/records.json`；提前退出不记录，存档失败不会中断游戏。`--json` 只查看初始状态，不读取或创建成绩文件。全部玩法均为离线模拟，不会操作真实服务器。
+
 ## 数据包冒险
 
 这是 0.3.0 新增的网络主题走迷宫小游戏，不需要先懂网络知识，术语后面会附上通俗解释。安装 0.3.0 或更新版本后运行：

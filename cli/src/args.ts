@@ -27,6 +27,9 @@ export interface CliFlags {
   term?: string;
   proxy?: string;
   seed?: string;
+  scenario?: string;
+  difficulty?: string;
+  daily?: boolean;
 }
 
 export interface ParsedCli {
@@ -52,6 +55,9 @@ const OPTIONS = {
   term: { type: "string" },
   proxy: { type: "string" },
   seed: { type: "string" },
+  scenario: { type: "string" },
+  difficulty: { type: "string" },
+  daily: { type: "boolean" },
 } as const;
 
 const GLOBAL_OPTIONS = ["help", "version", "json", "base", "proxy"];
@@ -73,7 +79,8 @@ export function parseCli(argv: string[]): ParsedCli {
     const command = positionals[0] ?? "";
     if (Object.hasOwn(COMMAND_OPTIONS, command)) {
       const globalOptions = command === "play" ? ["help", "version", "json"] : GLOBAL_OPTIONS;
-      const allowed = new Set([...globalOptions, ...COMMAND_OPTIONS[command]!]);
+      const gameOptions = command === "play" && positionals[1] === "oncall" ? ["scenario", "difficulty", "daily"] : [];
+      const allowed = new Set([...globalOptions, ...COMMAND_OPTIONS[command]!, ...gameOptions]);
       for (const token of tokens) {
         if (token.kind === "option" && !allowed.has(token.name)) throw new UsageError(`${command} 不支持 --${token.name}。用 yuna ${command} --help 查看用法。`);
       }
@@ -109,6 +116,9 @@ export function parseCli(argv: string[]): ParsedCli {
         term: values.term,
         proxy: values.proxy,
         seed: values.seed,
+        scenario: values.scenario,
+        difficulty: values.difficulty,
+        daily: Boolean(values.daily),
       },
     };
   } catch (error) {

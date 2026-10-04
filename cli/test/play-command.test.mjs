@@ -7,6 +7,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { parseCli, UsageError } from "../dist/args.js";
+import { dailyShiftSeed } from "../dist/commands/play-oncall.js";
 
 const exec = promisify(execFile);
 const entry = fileURLToPath(new URL("../bin/yuna.mjs", import.meta.url));
@@ -35,18 +36,21 @@ test("play accepts its offline flags and rejects unrelated options", () => {
   assert.equal(parsed.flags.seed, "hello yuna");
   assert.equal(parsed.flags.json, true);
   assert.doesNotThrow(() => parseCli(["play", "--help"]));
+  assert.doesNotThrow(() => parseCli(["play", "oncall", "--scenario", "live", "--difficulty", "hard"]));
+  assert.doesNotThrow(() => parseCli(["play", "oncall", "--daily"]));
   for (const args of [
     ["play"], ["play", "packet", "extra"],
     ["play", "packet", "--proxy", "http://localhost:7890"],
     ["play", "packet", "--base", "http://localhost:8788"],
     ["play", "packet", "--tag", "网络"], ["play", "packet", "--all"],
+    ["play", "packet", "--scenario", "live"], ["play", "packet", "--difficulty", "hard"], ["play", "packet", "--daily"],
     ["posts", "--seed", "yuna"], ["join", "--demo"],
   ]) assert.throws(() => parseCli(args), UsageError, args.join(" "));
   assert.throws(() => parseCli(["play", "packet", "--demo"]), /未知参数「--demo」/);
 });
 
 test("help and JSON snapshots neither fetch nor initialize the supplied proxy", async () => {
-  for (const args of [["play", "--help"], ["play", "packet", "--json"]]) {
+  for (const args of [["play", "--help"], ["play", "packet", "--json"], ["play", "oncall", "--json"], ["play", "oncall", "--daily", "--json"]]) {
     const script = `
       import assert from "node:assert/strict";
       import { createRequire } from "node:module";
@@ -127,12 +131,128 @@ test("unknown games and invalid seeds fail with usage guidance", async () => {
 test("help and JSON do not create local game records", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "yuna-packet-json-"));
   try {
-    for (const args of [["play", "--help"], ["play", "packet", "--json"]]) {
+    for (const args of [["play", "--help"], ["play", "packet", "--json"], ["play", "oncall", "--json"], ["play", "oncall", "--daily", "--json"]]) {
       await exec(process.execPath, [entry, ...args], {
         env: { ...offlineEnv, YUNA_CACHE_DIR: directory }, windowsHide: true, timeout: 10000,
       });
       assert.deepEqual(await readdir(directory), []);
     }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("oncall exposes a deterministic offline shift and explains the interactive requirement", async () => {
+  const first = await cli(["play", "oncall", "--seed", " yuna ", "--json"]);
+  const second = await cli(["play", "oncall", "--seed", "yuna", "--json"]);
+  assert.equal(first.code, 0, first.stderr);
+  assert.equal(second.code, 0, second.stderr);
+  const state = JSON.parse(first.stdout);
+  assert.deepEqual(state, JSON.parse(second.stdout));
+  assert.equal(state.game, "oncall");
+  assert.equal(state.demo, true);
+  assert.equal(state.round, 1);
+  assert.equal(state.totalRounds, 10);
+  assert.equal(state.actionsLeft, 2);
+  assert.equal(state.actions.length, 6);
+  assert.equal(state.forecast.demand, state.event.demand);
+  assert.equal(state.events, undefined, "the JSON snapshot need not reveal later events");
+  assert.equal(state.scenario, "welcome");
+  assert.equal(state.difficulty, "normal");
+  const configured = await cli(["play", "oncall", "--seed", "yuna", "--scenario", "live", "--difficulty", "hard", "--json"]);
+  assert.equal(configured.code, 0, configured.stderr);
+  const live = JSON.parse(configured.stdout);
+  assert.equal(live.scenario, "live");
+  assert.equal(live.difficulty, "hard");
+  assert.notDeepEqual(live.event, state.event);
+  const dailyBefore = dailyShiftSeed();
+  const daily = await cli(["play", "oncall", "--daily", "--json"]);
+  const dailyAfter = dailyShiftSeed();
+  assert.equal(daily.code, 0, daily.stderr);
+  const dailyState = JSON.parse(daily.stdout);
+  assert.match(dailyState.seed, /^daily-\d{4}-\d{2}-\d{2}$/);
+  assert.ok(dailyState.seed === dailyBefore || dailyState.seed === dailyAfter, dailyState.seed);
+  const conflict = await cli(["play", "oncall", "--seed", "x", "--daily", "--json"]);
+  assert.equal(conflict.code, 1);
+  assert.equal(conflict.stdout, "");
+  assert.match(conflict.stderr, /--daily/);
+  for (const args of [["--scenario", "unknown"], ["--difficulty", "easy"]]) {
+    const invalid = await cli(["play", "oncall", ...args, "--json"]);
+    assert.equal(invalid.code, 1);
+    assert.equal(invalid.stdout, "");
+    assert.ok(invalid.stderr.includes(args[0]));
+  }
+  const ordinary = await cli(["play", "oncall"]);
+  assert.equal(ordinary.code, 1);
+  assert.equal(ordinary.stdout, "");
+  assert.match(ordinary.stderr, /真实交互终端.*play oncall.*--json/);
+});
+
+test("interactive oncall saves completed shifts, compares prior results and leaves early exits unrecorded", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "yuna-oncall-play-"));
+  const playUrl = new URL("../dist/commands/play.js", import.meta.url).href;
+  const recordsUrl = new URL("../dist/games/oncall-records.js", import.meta.url).href;
+  const script = `
+    import assert from "node:assert/strict";
+    import { PassThrough, Writable } from "node:stream";
+    import { runPlay } from ${JSON.stringify(playUrl)};
+    import { loadOncallRecords, oncallRecordKey } from ${JSON.stringify(recordsUrl)};
+    const stdin = Object.getOwnPropertyDescriptor(process, "stdin");
+    const stdout = Object.getOwnPropertyDescriptor(process, "stdout");
+    const winningKeys = ["", "32", "51", "3", "3", "41", "33", "32", "53", "62"].map(keys => keys + "\\r").join("");
+    async function session(keys, waitForSave = false) {
+      const input = new PassThrough();
+      Object.assign(input, { isTTY: true, isRaw: false });
+      input.setRawMode = value => { input.isRaw = value; };
+      input.pause();
+      const writes = [], summaries = [];
+      let sent = false;
+      const output = new Writable({ write(chunk, encoding, callback) {
+        const text = chunk.toString();
+        writes.push(text);
+        callback();
+        if (waitForSave && text.includes("成绩已保存")) queueMicrotask(() => input.write("q"));
+        if (!sent && text.includes("今晚别宕机")) {
+          sent = true;
+          queueMicrotask(() => input.write(keys + (waitForSave ? "" : "q")));
+        }
+      } });
+      Object.assign(output, { isTTY: true, columns: 100, rows: 30 });
+      Object.defineProperty(process, "stdin", { configurable: true, value: input });
+      Object.defineProperty(process, "stdout", { configurable: true, value: output });
+      try {
+        await runPlay({ flags: { seed: "yuna" }, positionals: ["oncall"], out: text => summaries.push(text) });
+        assert.ok(writes.join("").includes("\\x1b[?1049l"));
+        assert.equal(input.isRaw, false);
+        assert.equal(input.readableFlowing, false);
+        assert.equal(input.listenerCount("data"), 0);
+        return { text: writes.join(""), summary: summaries.join("") };
+      } finally {
+        Object.defineProperty(process, "stdin", stdin);
+        Object.defineProperty(process, "stdout", stdout);
+        input.destroy(); output.destroy();
+      }
+    }
+    const first = await session(winningKeys);
+    assert.match(first.summary, /值班完成.*10\\/10/);
+    assert.ok(first.text.includes("交班成功"));
+    const key = oncallRecordKey("yuna", "welcome", "normal");
+    const initialRecord = (await loadOncallRecords()).records.get(key);
+    assert.equal(initialRecord.last.won, true);
+    assert.equal(initialRecord.last.completedRounds, 10);
+    const second = await session(winningKeys, true);
+    assert.ok(second.text.includes("成绩已保存"));
+    assert.ok(second.text.includes(String(initialRecord.best.score)));
+    const saved = (await loadOncallRecords()).records;
+    const earlyExit = await session("");
+    assert.match(earlyExit.summary, /已退出/);
+    assert.deepEqual((await loadOncallRecords()).records, saved);
+  `;
+  try {
+    const result = await exec(process.execPath, ["--input-type=module", "--eval", script], {
+      env: { ...offlineEnv, YUNA_CACHE_DIR: directory }, windowsHide: true, timeout: 15000,
+    });
+    assert.equal(result.stderr, "");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
