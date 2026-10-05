@@ -444,13 +444,20 @@ function paintLessonKpi(plan) {
 
 function lessonPlanEmptyHtml(department = "") {
   // 兜底文案：数据没入库时访客看到的是这段静态说明（可在页内编辑，块名 lesson-plan-empty），管理员额外看到操作指引。
+  // 资料是否收录与本学期有没有排课无关：公开课历史资料始终可访问。
+  // 四部门资料上线后，同步启用这里及对应 HTML 页头的资料按钮。
+  const resourceHref = !department ? "https://docs.yuna.team/lessons"
+    : department === "公开课" ? "https://docs.yuna.team/lessons/public" : "";
+  const resourceAction = resourceHref
+    ? `<a class="btn primary" href="${resourceHref}" target="_blank" rel="noopener" data-block-field="primaryAction" data-block-href="fixed" data-block-label="主按钮">去知识库看往期<span class="arrow" aria-hidden="true"></span></a>`
+    : `<button type="button" class="btn primary" disabled data-block-field="primaryAction" data-block-href="fixed" data-block-fixed data-block-label="主按钮" aria-label="${escapeHtml(department)}授课资料：暂无内容">暂无内容</button>`;
   return `
     <article class="lesson-plan-empty reveal visible" data-editable-block="lesson-plan-${department ? LESSON_DEPARTMENT_PAGES[LESSON_DEPARTMENTS.indexOf(department)] + "-" : ""}empty" data-editable-title="${escapeHtml(department)}授课计划：还没排课时的说明">
       <span class="lesson-plan-empty-mark" aria-hidden="true"></span>
       <h2 data-block-field="title">${department ? `${escapeHtml(department)}的学期计划正在整理。` : "还没排课。"}</h2>
-      <p data-block-field="body">${department === "公开课" ? "公开课的课次安排会更新在这一页。" : department ? `${escapeHtml(department)}的学期授课主题和课次安排会更新在这一页。` : "新学期的课表定下来就会更新在这一页。"}往期的课件和录播可以先到知识库查看。</p>
+      <p data-block-field="body">${department === "公开课" ? "公开课的课次安排会更新在这一页。" : department ? `${escapeHtml(department)}的学期授课主题和课次安排会更新在这一页。` : "新学期的课表定下来就会更新在这一页。"}${resourceHref ? "往期授课资料可以先到知识库查看。" : "本部门的授课资料暂未收录。"}</p>
       <div class="hero-actions">
-        <a class="btn primary" href="https://docs.yuna.team/" target="_blank" rel="noopener" data-block-field="primaryAction" data-block-href data-block-label="主按钮">去知识库看往期<span class="arrow" aria-hidden="true"></span></a>
+        ${resourceAction}
         <a class="btn secondary" href="/departments.html" data-block-field="secondaryAction" data-block-href data-block-label="次按钮">先看看各部门在做什么</a>
       </div>
       <p class="lesson-plan-empty-hint" data-lesson-plan-empty-hint hidden>这个页面还没有数据。点页头的「编辑授课计划」排第一次课。</p>

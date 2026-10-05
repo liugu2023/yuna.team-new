@@ -2,6 +2,8 @@
 // 块内钩子（记录为 site_records 中 key=块名 的 JSON：{ fields, hrefs?, lists?, tags?, rows?, links? }）：
 //   data-block-field="名"            文字字段 → fields[名]；节点带子元素时只改直接子级文字（保留箭头等）
 //     + data-block-href              同时可改 href → hrefs[名]（链接/按钮）
+//       data-block-href="fixed"      地址由页面结构维护，文字仍可编辑；忽略旧 hrefs，不显示地址输入
+//     + data-block-fixed             字段由页面状态维护，忽略旧文字/地址且不进入编辑器（如暂无资料按钮）
 //     + data-block-multiline="breaks" 多行，换行渲染为 <br>
 //     + data-block-label="中文名"     编辑器里的字段名
 //   data-block-list="名"             纯文字列表 → lists[名]，以第一个子元素为模板；data-block-list-text="名" 写入“、”连接的全文
@@ -162,6 +164,7 @@ function renderEditableLinks(container, items) {
 }
 
 function setEditableHref(node, value) {
+  if (node.hasAttribute("data-block-fixed") || node.dataset.blockHref === "fixed") return;
   const href = safeLinkUrl(value);
   if (!href) return;
   node.setAttribute("href", href);
@@ -198,6 +201,7 @@ function collectEditableBlockState(block) {
   const fields = {};
   const fieldMeta = [];
   editableBlockNodes(block, "[data-block-field]").forEach((node) => {
+    if (node.hasAttribute("data-block-fixed")) return;
     const name = node.dataset.blockField;
     if (!name || fields[name] !== undefined) return;
     fields[name] = getEditableText(node);
@@ -205,7 +209,7 @@ function collectEditableBlockState(block) {
       name,
       label: node.dataset.blockLabel || editableFieldLabel(name),
       multiline: node.dataset.blockMultiline === "breaks" || node.tagName === "P",
-      href: node.hasAttribute("data-block-href") ? node.getAttribute("href") || "" : null,
+      href: node.hasAttribute("data-block-href") && node.dataset.blockHref !== "fixed" ? node.getAttribute("href") || "" : null,
     });
   });
 
@@ -288,6 +292,7 @@ function getEditableText(node) {
 }
 
 function setEditableText(node, value) {
+  if (node.hasAttribute("data-block-fixed")) return;
   const text = String(value || "");
   if ("value" in node && (node.tagName === "INPUT" || node.tagName === "TEXTAREA")) {
     node.value = text;

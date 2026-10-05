@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import vm from "node:vm";
 
 const source = await readFile(new URL("../public/js/lesson-plan.js", import.meta.url), "utf8");
+const editableSource = await readFile(new URL("../public/js/editable-blocks.js", import.meta.url), "utf8");
 const plain = (value) => JSON.parse(JSON.stringify(value));
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -125,6 +126,73 @@ function editorForm(terms, department) {
     "[data-lesson-plan-save]": save,
   };
   return { save, modal: { querySelector: (selector) => fields[selector] ||= input() } };
+}
+
+// Extract actual button/link markup instead of inventing resource entry fixtures.
+// The small DOM surface below is enough for the real editable-block loader,
+// text/href setters and editor-state collector, including decorative children.
+function editableActions(html, key) {
+  const opening = [...html.matchAll(/<([a-z][\w-]*)\b[^>]*\bdata-editable-block="([^"]+)"[^>]*>/g)]
+    .find((match) => match[2] === key);
+  assert.ok(opening, `missing editable block ${key}`);
+  const tags = new RegExp(`<(/?)${opening[1]}\\b[^>]*>`, "g");
+  tags.lastIndex = opening.index + opening[0].length;
+  let depth = 1;
+  let closing;
+  while (depth && (closing = tags.exec(html))) depth += closing[1] ? -1 : 1;
+  assert.equal(depth, 0, `unclosed editable block ${key}`);
+  const content = html.slice(opening.index + opening[0].length, closing.index);
+  const nodes = [];
+  const block = {
+    dataset: { editableBlock: key },
+    classList: { add() {} },
+    querySelectorAll(selector) {
+      const attributes = [...selector.matchAll(/\[([^\]=]+)(?:="([^"]*)")?\]/g)];
+      assert.ok(attributes.length, `unsupported selector: ${selector}`);
+      return nodes.filter((node) => attributes.every(([, name, value]) =>
+        node.hasAttribute(name) && (value === undefined || node.getAttribute(name) === value)));
+    },
+  };
+  for (const [, tag, attributes, inner] of content.matchAll(/<(a|button)\b([^>]*\bdata-block-field="[^"]+"[^>]*)>([\s\S]*?)<\/\1>/g)) {
+    const attrs = new Map([...attributes.matchAll(/([^\s=]+)(?:="([^"]*)")?/g)]
+      .map(([, name, value]) => [name, value ?? ""]));
+    const children = [...inner.matchAll(/<span\b[^>]*>[\s\S]*?<\/span>/g)]
+      .map(([markup]) => ({ nodeType: 1, textContent: markup.replace(/<[^>]*>/g, "") }));
+    const textNode = { nodeType: 3, textContent: inner.replace(/<span\b[^>]*>[\s\S]*?<\/span>/g, "") };
+    const node = {
+      tagName: tag.toUpperCase(),
+      dataset: Object.fromEntries([...attrs].filter(([name]) => name.startsWith("data-"))
+        .map(([name, value]) => [name.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()), value])),
+      children,
+      childNodes: [textNode, ...children],
+      get textContent() { return this.childNodes.map((child) => child.textContent).join(""); },
+      set textContent(value) { this.children = []; this.childNodes = [{ nodeType: 3, textContent: value }]; },
+      hasAttribute: (name) => attrs.has(name),
+      getAttribute: (name) => attrs.get(name) ?? null,
+      setAttribute: (name, value) => attrs.set(name, String(value)),
+      removeAttribute: (name) => attrs.delete(name),
+      closest: () => block,
+    };
+    nodes.push(node);
+  }
+  assert.equal(nodes.length, 2, `expected both hero actions in ${key}`);
+  return block;
+}
+
+function assertResourceAction(node, path, label) {
+  assert.ok(node, `${label}: resource action is present`);
+  if (path) {
+    assert.equal(node.tagName, "A", label);
+    assert.equal(node.getAttribute("href"), `https://docs.yuna.team${path}`, label);
+    assert.equal(node.hasAttribute("disabled"), false, label);
+    assert.equal(node.getAttribute("aria-disabled"), null, label);
+  } else {
+    assert.equal(node.tagName, "BUTTON", label);
+    assert.equal(node.getAttribute("type"), "button", label);
+    assert.equal(node.hasAttribute("disabled"), true, label);
+    assert.equal(node.getAttribute("href"), null, label);
+    assert.equal(node.textContent.trim(), "暂无内容", label);
+  }
 }
 
 describe("department lesson plans", () => {
@@ -532,5 +600,122 @@ describe("department lesson plans", () => {
     const overviewUrls = calendarUrls(context.renderLessonSubscription(full.terms[0]));
     assert.ok(overviewUrls.length);
     assert.ok(overviewUrls.every((url) => !url.searchParams.has("department")));
+  });
+});
+
+describe("teaching resource entries", () => {
+  const directions = [
+    { slug: "", department: "", path: "/lessons" },
+    { slug: "public", department: "公开课", path: "/lessons/public" },
+    { slug: "dev", department: "开发部", path: null },
+    { slug: "security", department: "网络安全部", path: null },
+    { slug: "ops", department: "运维部", path: null },
+    { slug: "publicity", department: "组宣部", path: null },
+  ];
+  const entries = [
+    { file: "index.html", key: "home-hero-copy", field: "secondaryAction", path: "/lessons" },
+    ...directions.map(({ slug, path }) => ({
+      file: `lesson-plan${slug ? `-${slug}` : ""}.html`,
+      key: `lesson-plan-${slug ? `${slug}-` : ""}hero`, field: "primaryAction", path,
+    })),
+  ];
+  const action = (block, field) => block.querySelectorAll(`[data-block-field="${field}"]`)[0];
+
+  it("routes homepage and lesson-page resources while keeping ordinary knowledge navigation", async () => {
+    for (const entry of entries) {
+      const html = await readFile(new URL(`../public/${entry.file}`, import.meta.url), "utf8");
+      assertResourceAction(action(editableActions(html, entry.key), entry.field), entry.path, entry.file);
+      const navigation = [...html.matchAll(/<a\b([^>]*)>\s*知识库\s*<\/a>/g)];
+      assert.ok(navigation.length, `${entry.file}: keeps knowledge navigation`);
+      assert.ok(navigation.every(([, attributes]) => /\bhref="https:\/\/docs\.yuna\.team\/"/.test(attributes)),
+        `${entry.file}: ordinary knowledge navigation still opens the knowledge homepage`);
+      if (entry.file === "index.html") {
+        const statistic = html.slice(html.indexOf('data-editable-block="home-stat-knowledge"'));
+        const link = statistic.match(/<a\b[^>]*href="([^"]+)"[^>]*>/);
+        assert.equal(link?.[1], "https://docs.yuna.team/lessons", "the homepage resource statistic opens the hub");
+      }
+    }
+  });
+
+  it("keeps historical public resources clickable with an empty schedule and disables empty departments", () => {
+    for (const { slug, department, path } of directions) {
+      const context = frontend(department);
+      let editableRenders = 0;
+      context.window.blog.renderEditableBlocks = () => { editableRenders += 1; };
+      const html = paint(context, { terms: [] });
+      const key = `lesson-plan-${slug ? `${slug}-` : ""}empty`;
+      const block = editableActions(html, key);
+      assertResourceAction(action(block, "primaryAction"), path, key);
+      assert.equal(editableRenders, 1, `${key}: inserted copy loads its editable record`);
+      assert.equal(action(block, "secondaryAction").getAttribute("href"), "/departments.html");
+    }
+  });
+
+  it("ignores stale stored resource links during async loading and excludes locked fields from the editor", async () => {
+    const blocks = [];
+    for (const entry of entries) {
+      const html = await readFile(new URL(`../public/${entry.file}`, import.meta.url), "utf8");
+      blocks.push({ ...entry, block: editableActions(html, entry.key) });
+    }
+    for (const { slug, department, path } of directions) {
+      const key = `lesson-plan-${slug ? `${slug}-` : ""}empty`;
+      blocks.push({ key, field: "primaryAction", path, block: editableActions(paint(frontend(department), { terms: [] }), key) });
+    }
+    for (const { key, field, path, block } of blocks) {
+      const context = frontend();
+      context.Node = { TEXT_NODE: 3 };
+      context.location = context.window.location;
+      context.safeLinkUrl = (value) => value;
+      vm.runInContext(editableSource, context);
+      const otherField = field === "primaryAction" ? "secondaryAction" : "primaryAction";
+      const resource = action(block, field);
+      const ordinary = action(block, otherField);
+      const decoration = ordinary.children[0];
+      let release;
+      context.fetchSiteRecord = (requestedKey) => {
+        assert.equal(requestedKey, key);
+        return new Promise((resolve) => { release = resolve; });
+      };
+      const loading = context.loadEditableBlockRecord(block);
+      assert.equal(block.dataset.editableLoaded, undefined, `${key}: record is still pending`);
+      assertResourceAction(resource, path, key);
+      release({ record: { kind: "json", content: JSON.stringify({
+        fields: { [field]: "旧资料按钮", [otherField]: "更新后的普通按钮" },
+        hrefs: { [field]: "https://docs.yuna.team/lessons#public", [otherField]: "/team.html" },
+      }) } });
+      await loading;
+      assert.equal(block.dataset.editableLoaded, "1", `${key}: completed the async load`);
+      assertResourceAction(resource, path, `${key}: after stored overrides`);
+      assert.equal(ordinary.textContent.trim(), "更新后的普通按钮", `${key}: ordinary text remains editable`);
+      assert.equal(ordinary.getAttribute("href"), "/team.html", `${key}: ordinary href remains editable`);
+      if (decoration) assert.equal(ordinary.children[0], decoration, `${key}: retains the decorative arrow`);
+      const collected = context.collectEditableBlockState(block);
+      const resourceMeta = collected.fieldMeta.find((meta) => meta.name === field);
+      if (path) {
+        assert.equal(resource.textContent.trim(), "旧资料按钮", `${key}: available resource text remains editable`);
+        assert.equal(resourceMeta?.href, null, `${key}: fixed destination has no editable href`);
+      } else {
+        assert.equal(resourceMeta, undefined, `${key}: unavailable action has no editor field`);
+        assert.equal(Object.hasOwn(collected.fields, field), false, `${key}: excludes the fixed label from saves`);
+      }
+      assert.equal(collected.fieldMeta.find((meta) => meta.name === otherField)?.href, "/team.html");
+      context.applyEditableBlockState(block, {
+        fields: { [field]: "后续编辑值" }, hrefs: { [field]: "https://docs.yuna.team/" },
+      });
+      assertResourceAction(resource, path, `${key}: after another edit`);
+    }
+  });
+
+  it("renders specific course notes and attachment links directly without routing through the resource hub", () => {
+    const notes = "https://docs.yuna.team/tech-Uri%27sFJ";
+    const slides = "https://www.yuna.team/media/lesson-slides.pdf";
+    const html = paint(frontend("公开课"), { terms: [{
+      id: "archive", label: "往期课程", lessons: [course("public-notes", "公开课", {
+        links: [{ label: "课程讲义", url: notes }, { label: "课件附件", url: slides }],
+      })],
+    }] });
+    const urls = [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+    assert.ok(urls.includes(notes), "the original public lecture URL stays available");
+    assert.ok(urls.includes(slides), "the direct attachment URL stays available");
   });
 });
