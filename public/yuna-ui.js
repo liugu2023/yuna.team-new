@@ -10,7 +10,7 @@
 //   9. 正文增强：所有 .article-body 自动调用 markdown.js 的 enhanceArticleBody（标题锚点、代码块头栏与复制）
 //  10. 后台标签页、办公室地图（原有功能）
 //  11. 命令行胶囊 [data-copy-command]：点击复制命令（站点上的 `yuna join --with curiosity`）
-// 所有选择器与 API 说明见 .ui-notes/SYSTEM-v2.md。
+// 所有选择器与 API 说明见 AGENTS.md。
 (function(){
   const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)");
   const compactNav=matchMedia("(max-width:1024px)");

@@ -31,9 +31,10 @@
 ## 目录结构
 
 ```text
+AGENTS.md               前端设计规范：改 public/ 下的 HTML/CSS/JS 之前先读
 public/                 前台页面、后台页面、静态资源
 public/admin/           管理后台
-public/styles/          全局样式：tokens → base → components → layout → fx 为全站基础层，pages/*.css 为页面样式（按 body class 限定作用域），<link> 顺序即层叠顺序；约定见 .ui-notes/SYSTEM-v2.md
+public/styles/          全局样式：tokens → base → components → layout → fx 为全站基础层，pages/*.css 为页面样式（按 body class 限定作用域），<link> 顺序即层叠顺序；约定见 AGENTS.md
 public/js/              前台交互逻辑，按功能拆成 core、markdown、nav 等模块，各页面只引用自己需要的
 public/admin/js/        管理后台交互逻辑（state → editor → post-list → fixed-records → site-tools → main）
 functions/              Cloudflare Pages Functions

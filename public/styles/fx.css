@@ -1,5 +1,5 @@
 /* fx.css —— 动效与小巧思（配合 yuna-ui.js）。prefers-reduced-motion 下全部关闭。
-   API 速查（详见 SYSTEM-v2.md）：
+   API 速查（详见 AGENTS.md）：
    .reveal                 进入视口淡入上移（JS 加 .visible；同一批进入的元素自动错开）
    .spotlight / [data-spotlight] > *   鼠标跟随的边框聚光（JS 写 --x / --y）
    [data-count="123"]      进入视口后从 0 计数到目标值

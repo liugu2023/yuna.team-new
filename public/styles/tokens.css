@@ -1,4 +1,4 @@
-/* tokens.css —— YUNA v2 设计变量（说明见 .ui-notes/SYSTEM-v2.md）。
+/* tokens.css —— YUNA v2 设计变量（说明见 AGENTS.md）。
    其它样式文件只引用这里的变量；页面 CSS 不要写新的硬编码色值。
    语义变量（--c-*）在 .theme-dark 里整体重映射，组件因此能直接放进深色区块。 */
 :root {
