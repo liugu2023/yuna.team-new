@@ -15,7 +15,6 @@ import { getSession, isAllowedAdmin } from "../../_shared/session";
 import type { Env, PostRecord } from "../../_shared/types";
 
 interface CreatePostPayload {
-  slug?: string;
   title?: string;
   tag?: string;
   excerpt?: string;
@@ -90,10 +89,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request, waitUnti
   const title = payload.title.trim();
   if (!title) return badRequest("标题不能为空");
 
-  // 链接标识由后台自动分配：优先用传入值（兼容旧调用），否则从标题生成，并保证唯一。
-  const base = normalizeSlug(payload.slug || title) || "post";
-  let slug = await ensureUniqueSlug(env, base);
-
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const status = payload.status ?? "draft";
@@ -115,6 +110,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request, waitUnti
   const editorName = normalizeOptionalText(payload.editor_name) || DEFAULT_CREDIT_NAME;
 
   const publishedAt = status === "published" ? now : null;
+  // 新文章地址只由服务器随机分配，不取标题或客户端 slug；后续编辑始终沿用已保存的地址。
+  let slug = generatePostSlug();
 
   const insertPost = (slugValue: string) =>
     env.BLOG_DB.prepare(
@@ -145,13 +142,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request, waitUnti
       )
       .run();
 
-  try {
-    await insertPost(slug);
-  } catch (error) {
-    // 查重与写入非原子，并发创建同名文章可能撞唯一约束；换随机后缀重试一次。
-    if (!isUniqueConstraintError(error)) throw error;
-    slug = `${base}-${crypto.randomUUID().slice(0, 8)}`;
-    await insertPost(slug);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await insertPost(slug);
+      break;
+    } catch (error) {
+      // 数据库原子保证唯一。r2_key 同样由 slug 派生且有唯一约束，可能先报告它的冲突。
+      if (attempt === 2 || !isPostAddressConflict(error)) throw error;
+      slug = generatePostSlug();
+    }
   }
 
   const post = await env.BLOG_DB.prepare("SELECT * FROM posts WHERE id = ?")
@@ -163,9 +162,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request, waitUnti
   return json({ post: post ? toPublicPost(post) : null }, { status: 201 });
 };
 
-function isUniqueConstraintError(error: unknown): boolean {
+function isPostAddressConflict(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  return /UNIQUE constraint failed/i.test(message);
+  return /UNIQUE constraint failed:\s*posts\.(?:slug|r2_key)\b/i.test(message);
+}
+
+function generatePostSlug(): string {
+  return crypto.randomUUID().replace(/-/g, "");
 }
 
 function positiveInteger(value: unknown, fallback: number): number {
@@ -175,25 +178,4 @@ function positiveInteger(value: unknown, fallback: number): number {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
-}
-
-async function ensureUniqueSlug(env: Env, base: string): Promise<string> {
-  let candidate = base;
-  for (let attempt = 0; attempt < 50; attempt += 1) {
-    const existing = await env.BLOG_DB.prepare("SELECT slug FROM posts WHERE slug = ?")
-      .bind(candidate)
-      .first<{ slug: string }>();
-    if (!existing) return candidate;
-    candidate = `${base}-${crypto.randomUUID().slice(0, 4)}`;
-  }
-  return `${base}-${crypto.randomUUID().slice(0, 8)}`;
-}
-
-function normalizeSlug(input: string): string {
-  return input
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9\u4e00-\u9fa5-]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
 }

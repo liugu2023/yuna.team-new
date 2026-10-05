@@ -436,7 +436,7 @@ npm run media:migrate     # 旧媒体文件迁移到 R2
 
 后台接口：
 
-- `POST /api/posts`：创建文章。
+- `POST /api/posts`：创建文章，服务器生成与标题无关的 32 位十六进制随机 `slug`；请求中的 `slug` 不参与地址分配。
 - `PUT /api/posts/:slug`：更新文章。
 - `DELETE /api/posts/:slug`：删除文章。
 - `PUT /api/admin/media/:path`：上传媒体到 R2。
@@ -448,6 +448,8 @@ npm run media:migrate     # 旧媒体文件迁移到 R2
 - `PUT /api/admin/site/:key`：更新站点记录。
 - `GET /api/admin/export?download=1`：导出数据库数据。
 - `POST /api/admin/import`：导入数据库数据。
+
+文章使用 `/post?slug=<随机标识>` 访问，例如 `/post?slug=8f3d7a920c6e4b51a2d9e6047c8b1530`。首次保存草稿就分配永久标识，之后修改标题或发布文章都保留同一地址。已有文章不迁移，历史中文或标题形式的 `slug` 仍可访问；数据库导入恢复继续保留备份中的原地址。无需数据库迁移。运行 `npm run posts:test` 验证新建地址、碰撞重试、改标题与历史链接兼容性。
 
 ## 安全说明
 
