@@ -132,10 +132,47 @@
 .page-lesson .lesson-fact { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
 .page-lesson .lesson-fact dt { flex: none; color: var(--c-text-3); font-size: var(--fs-xs); font-weight: 500; }
 .page-lesson .lesson-fact dd { margin: 0; min-width: 0; color: var(--c-text); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.page-lesson .lesson-links { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.page-lesson .lesson-links a { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; max-width: 100%; padding: var(--space-1) var(--space-3); border: 1px solid var(--c-line-strong); border-radius: var(--r-pill); background: var(--c-surface); color: var(--c-text); font-size: var(--fs-xs); font-weight: 600; transition: border-color var(--motion), color var(--motion), background-color var(--motion); }
-.page-lesson .lesson-links a:hover { border-color: rgba(var(--brand-rgb), .4); background: var(--c-brand-soft); color: var(--c-brand-strong); }
-.page-lesson .lesson-link-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 每次课的资料：标题与直达按钮单独成行，下一次课和时间线共用。 */
+.page-lesson .lesson-resources {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3) var(--space-4);
+  min-width: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--c-line);
+}
+.page-lesson .lesson-resources-title {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.page-lesson .lesson-links { display: flex; flex-wrap: wrap; gap: var(--space-2); min-width: 0; }
+.page-lesson .lesson-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 40px;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-pill);
+  background: var(--c-brand-soft);
+  color: var(--c-brand-strong);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: var(--lh-heading);
+  transition: border-color var(--motion), color var(--motion), background-color var(--motion);
+}
+.page-lesson .lesson-links a:hover { border-color: var(--c-brand); background: var(--c-surface); color: var(--c-brand-hover); }
+.page-lesson .lesson-link-label { min-width: 0; overflow-wrap: anywhere; }
 
 /* 日历订阅：标准卡片内按需展开 */
 .page-lesson .lesson-subscription { margin-bottom: var(--space-6); padding-block: var(--space-3); }
@@ -149,10 +186,22 @@
 .page-lesson .lesson-subscription .meta { margin: 0; }
 .page-lesson .lesson-subscription-fallback input { width: 100%; margin-top: var(--space-2); }
 
-/* 课程时间线：日期列、节点和全站标准卡片 */
-.page-lesson .lesson-timeline { position: relative; display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
-.page-lesson .lesson-timeline::before { content: ""; position: absolute; top: 28px; bottom: 28px; left: 123px; width: 1px; background: var(--c-line-strong); }
-.page-lesson .lesson-card { display: grid; grid-template-columns: 104px 40px minmax(0, 1fr); align-items: start; }
+/* 课程时间线：日期列、节点和全站标准卡片。
+   竖线挂在每个课次自己的 li 上（104px 日期列 + 40px 节点列，中线在 123px），
+   从本课次的节点连到下一课次的节点，最后一张不再往下画：
+   既不会在第一颗节点上方留一截线头，也不会越过最后一颗节点继续往卡片旁边伸。 */
+.page-lesson .lesson-timeline { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.page-lesson .lesson-card { position: relative; display: grid; grid-template-columns: 104px 40px minmax(0, 1fr); align-items: start; }
+.page-lesson .lesson-card::before {
+  content: "";
+  position: absolute;
+  top: 30px;
+  left: 123px;
+  width: 1px;
+  height: calc(100% + var(--space-4));
+  background: var(--c-line-strong);
+}
+.page-lesson .lesson-card:last-child::before { content: none; }
 .page-lesson .lesson-when { display: grid; justify-items: end; gap: var(--space-1); padding-top: var(--space-5); text-align: right; }
 .page-lesson .lesson-date { color: var(--c-text); font-family: var(--font-display); font-size: var(--fs-xl); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-heading); }
 .page-lesson .lesson-date.is-tbd { color: var(--c-text-3); font-size: var(--fs-lg); }
@@ -169,7 +218,6 @@
 .page-lesson .lesson-session { color: var(--c-brand-strong); font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
 .page-lesson .lesson-card-body > h3 { font-size: var(--fs-lg); line-height: 1.4; overflow-wrap: anywhere; }
 .page-lesson .lesson-card-body > .lesson-facts { display: flex; flex-wrap: wrap; }
-.page-lesson .lesson-card-body > .lesson-links { padding-top: var(--space-3); border-top: 1px solid var(--c-line); }
 .page-lesson .lesson-card-time { color: var(--c-text-2); font-size: var(--fs-sm); }
 .page-lesson .lesson-card.is-cancelled .lesson-card-body { background: var(--c-surface-2); }
 .page-lesson .lesson-card.is-cancelled .lesson-card-body > h3,
@@ -309,8 +357,10 @@
   .page-lesson .lesson-highlight-weekday { grid-area: weekday; }
   .page-lesson .lesson-highlight-countdown { grid-area: countdown; margin-top: var(--space-1); }
   .page-lesson .lesson-highlight h3 { font-size: var(--fs-xl); }
-  .page-lesson .lesson-timeline::before { top: 8px; bottom: 0; left: 9px; }
+  .page-lesson .lesson-resources { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  .page-lesson .lesson-resources-title { min-height: 0; font-size: var(--fs-xs); }
   .page-lesson .lesson-card { grid-template-columns: 20px minmax(0, 1fr); grid-template-areas: "node when" ". body"; column-gap: var(--space-3); row-gap: var(--space-2); }
+  .page-lesson .lesson-card::before { top: 6px; left: 9px; }
   .page-lesson .lesson-node { grid-area: node; margin-top: 6px; }
   .page-lesson .lesson-when { grid-area: when; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); padding-top: 0; text-align: left; }
   .page-lesson .lesson-date { font-size: var(--fs-lg); }

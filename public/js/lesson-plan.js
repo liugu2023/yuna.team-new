@@ -183,13 +183,16 @@ function sortedLessonTerms(plan) {
   });
 }
 
-// 每届内课次倒序（最近的在最前）；没有日期的排在有日期的后面，保持写入顺序。
+// 每届内课次按时间正序（第 1 次在最前，和 yuna lesson 命令、日历订阅的顺序一致）：
+// 同一天先按开始时间、再按“第几次”排；没有日期的排在最后，保持写入顺序。
 function sortedTermLessons(term) {
   return [...term.lessons].sort((a, b) => {
     if (!a.date && !b.date) return 0;
     if (!a.date) return 1;
     if (!b.date) return -1;
-    return b.date.localeCompare(a.date);
+    return a.date.localeCompare(b.date)
+      || (a.startTime || "24:00").localeCompare(b.startTime || "24:00")
+      || a.session.localeCompare(b.session, "zh-Hans-CN", { numeric: true });
   });
 }
 
@@ -589,7 +592,10 @@ function renderLessonLinks(links) {
       return `<a href="${escapeHtml(href)}"${external ? ' target="_blank" rel="noopener noreferrer"' : ""}><span class="lesson-link-label">${escapeHtml(link.label || href)}</span><span class="arrow" aria-hidden="true"></span></a>`;
     })
     .filter(Boolean);
-  return items.length ? `<div class="lesson-links">${items.join("")}</div>` : "";
+  return items.length ? `<div class="lesson-resources" role="group" aria-label="授课资料">
+    <p class="lesson-resources-title" aria-hidden="true">授课资料</p>
+    <div class="lesson-links">${items.join("")}</div>
+  </div>` : "";
 }
 
 function syncLessonTermLinks(termId) {
