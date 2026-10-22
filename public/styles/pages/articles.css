@@ -15,11 +15,12 @@
   left: -180px;
 }
 .page-articles .articles-hero { padding-bottom: 56px; }
+/* 标题用满内容栏（1200）。之前 13em 的上限会在宽屏上把稍长的标题压成左半边短行，
+   右侧只剩背景照片；正文导语仍按 .page-hero .lead 的 680 保持阅读宽度。 */
 .page-articles .articles-hero h1 {
-  max-width: 13em;
+  max-width: none;
   line-height: 1.1;
   padding-bottom: .08em;
-  text-wrap: balance;
   background: linear-gradient(180deg, var(--ink-900) 35%, var(--navy-700) 100%);
   -webkit-background-clip: text;
   background-clip: text;
@@ -308,7 +309,9 @@
 
 /* ---------- 页头 ---------- */
 .page-post .post-hero { padding-block: 56px 48px; }
-.page-post .post-hero-copy { max-width: 860px; }
+/* 标题（以及同栏的作者行细线）用满内容栏，不再对齐正文栏的 860。
+   正文阅读宽度由 .article-layout 控制，不受影响。 */
+.page-post .post-hero-copy { max-width: none; }
 .page-post .post-hero-top {
   display: flex;
   flex-wrap: wrap;
@@ -335,11 +338,10 @@
 .page-post .post-hero-tags .tag { transition: border-color var(--motion), color var(--motion); }
 .page-post .post-hero-tags .tag:hover { border-color: rgba(var(--brand-rgb), .4); color: var(--c-brand-strong); }
 .page-post .post-hero h1 {
-  max-width: 20em;
+  max-width: none;
   font-size: clamp(30px, 4.4vw, 52px);
   line-height: 1.15;
   padding-bottom: .08em;
-  text-wrap: balance;
   background: linear-gradient(180deg, var(--ink-900) 35%, var(--navy-700) 100%);
   -webkit-background-clip: text;
   background-clip: text;
