@@ -1,5 +1,6 @@
 import { timingSafeStringEqual } from "../../_shared/cookies";
 import { json, readJson } from "../../_shared/http";
+import { clearLoginFailures, loginRetryAfter, recordLoginFailure } from "../../_shared/login-throttle";
 import { createSession } from "../../_shared/session";
 import type { Env } from "../../_shared/types";
 
@@ -18,6 +19,14 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
     return json({ error: "备用登录未启用" }, { status: 404 });
   }
 
+  const retryAfter = await loginRetryAfter(env, request);
+  if (retryAfter > 0) {
+    return json(
+      { error: `尝试次数过多，请 ${Math.ceil(retryAfter / 60)} 分钟后再试` },
+      { status: 429, headers: { "Retry-After": String(retryAfter) } },
+    );
+  }
+
   const body = await readJson<LoginBody>(request);
   const username = typeof body?.username === "string" ? body.username.trim() : "";
   const password = typeof body?.password === "string" ? body.password : "";
@@ -25,11 +34,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ env, request }) => {
   const userOk = username.length > 0 && timingSafeStringEqual(username, expectedUser);
   const passwordOk = password.length > 0 && timingSafeStringEqual(password, expectedPassword);
   if (!userOk || !passwordOk) {
-    // 失败统一延迟、统一文案:不区分账号还是密码错,顺带拖慢在线爆破。
+    // 失败统一延迟、统一文案:不区分账号还是密码错;按 IP 与全站计数,超限后返回 429。
+    await recordLoginFailure(env, request);
     await new Promise((resolve) => setTimeout(resolve, 800));
     return json({ error: "账号或密码不正确" }, { status: 401 });
   }
 
+  await clearLoginFailures(env, request);
   const controlGroup = (env.CONTROL_GROUP || "").trim();
   const sessionCookie = await createSession(env, {
     email: expectedUser,
