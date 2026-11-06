@@ -1,3 +1,4 @@
+import { apexRedirect } from "./_shared/canonical-host";
 import { allowedOrigins } from "./_shared/oidc";
 import { isRecruitmentClosed, renderRecruitmentRecap } from "./_shared/recruitment";
 import type { Env } from "./_shared/types";
@@ -18,6 +19,9 @@ const DEPARTMENT_PAGES = new Set(["dev", "ops", "publicity", "security"]);
 
 export const onRequest: PagesFunction<Env> = async ({ request, env, next }) => {
   const url = new URL(request.url);
+
+  const redirect = apexRedirect(env, request);
+  if (redirect) return redirect;
 
   // 写请求统一校验 Origin：浏览器发起的跨站写请求必带 Origin 头，
   // 与站点不符直接拒绝，作为会话 Cookie SameSite=Lax 之外的第二道 CSRF 防线。

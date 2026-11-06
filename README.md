@@ -206,7 +206,7 @@ npx wrangler pages secret put GITHUB_BACKUP_TOKEN --project-name yuna-team-new
 `wrangler.toml` 中的公开变量：
 
 ```toml
-PUBLIC_BASE_URL = "https://yuna.team"
+PUBLIC_BASE_URL = "https://www.yuna.team"
 ZITADEL_ISSUER = "https://sso.welain.com"
 ZITADEL_CLIENT_ID = "replace-with-zitadel-client-id"
 ZITADEL_REDIRECT_PATH = "/auth/callback"
@@ -258,6 +258,8 @@ SSO_ALLOWED_HOSTS = "docs.example.com, blog.example.org"
 - 回源 HOST：`yuna-team-new.pages.dev`，回源协议 HTTPS。
 - 自定义回源请求头：`X-Forwarded-Host: yuna.team`(Worker 只信任允许名单内的值，用于解析登录回调域名和 CSRF 同源判断)。
 - `/api/*` 与 `/auth/*` 必须不缓存，且回源时透传 Cookie、查询串，响应中的 Set-Cookie 不能被剥离，否则登录态无法建立。
+
+规范域名是 `PUBLIC_BASE_URL`（`https://www.yuna.team`），canonical、sitemap、日历订阅链接都用它。裸域的页面请求由根中间件 301 到 www（`functions/_shared/canonical-host.ts`，经 CDN 时按上面的 `X-Forwarded-Host` 识别）；`/api/*`、`/auth/*` 和写请求不跳，裸域仍保留在 `SSO_ALLOWED_HOSTS` 里。CDN 可以缓存这个 301。
 
 本地开发时，如果需要完整测试登录，也需要在 Zitadel 应用中加入本地回调地址：
 
@@ -377,7 +379,7 @@ node cli/bin/yuna.mjs join --base http://127.0.0.1:8788   # 本地联调
 旧 Markdown 固定页面迁移到 D1：
 
 ```powershell
-$env:PUBLIC_BASE_URL="https://yuna.team"
+$env:PUBLIC_BASE_URL="https://www.yuna.team"
 $env:ADMIN_SESSION_COOKIE="登录后台后的 yuna_session Cookie 值"
 $env:CONTENT_SOURCE_REF="旧内容所在的 git ref，例如 9e4fd12^"
 npm run db:migrate-pages
@@ -386,7 +388,7 @@ npm run db:migrate-pages
 旧动态文章迁移到 D1：
 
 ```powershell
-$env:PUBLIC_BASE_URL="https://yuna.team"
+$env:PUBLIC_BASE_URL="https://www.yuna.team"
 $env:ADMIN_SESSION_COOKIE="登录后台后的 yuna_session Cookie 值"
 npm run db:migrate-posts
 ```
@@ -394,7 +396,7 @@ npm run db:migrate-posts
 旧授课资料、PDF、压缩包等文件迁移到 R2：
 
 ```powershell
-$env:SITE_BASE_URL="https://yuna.team"
+$env:SITE_BASE_URL="https://www.yuna.team"
 $env:R2_MIGRATION_TOKEN="与 Cloudflare Pages 中一致的 R2_MIGRATION_TOKEN"
 $env:SOURCE_ROOT="D:\System\Desktop\yuna\yuna.team\docs"
 npm run media:migrate

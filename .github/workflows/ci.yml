@@ -31,6 +31,8 @@ jobs:
         run: npm run lesson:test
       - name: 文章地址回归测试
         run: npm run posts:test
+      - name: 域名跳转回归测试
+        run: npm run routing:test
       - name: 样式自检
         run: npm run styles:check
       - name: 脚本依赖自检
