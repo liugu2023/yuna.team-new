@@ -607,10 +607,10 @@ describe("teaching resource entries", () => {
   const directions = [
     { slug: "", department: "", path: "/lessons" },
     { slug: "public", department: "公开课", path: "/lessons/public" },
-    { slug: "dev", department: "开发部", path: null },
-    { slug: "security", department: "网络安全部", path: null },
-    { slug: "ops", department: "运维部", path: null },
-    { slug: "publicity", department: "组宣部", path: null },
+    { slug: "dev", department: "开发部", path: "/lessons/dev" },
+    { slug: "security", department: "网络安全部", path: "/lessons/security" },
+    { slug: "ops", department: "运维部", path: "/lessons/ops" },
+    { slug: "publicity", department: "组宣部", path: "/lessons/publicity" },
   ];
   const entries = [
     { file: "index.html", key: "home-hero-copy", field: "secondaryAction", path: "/lessons" },
@@ -704,6 +704,28 @@ describe("teaching resource entries", () => {
       });
       assertResourceAction(resource, path, `${key}: after another edit`);
     }
+  });
+
+  it("switches every resource action from the knowledge-base manifest and keeps links when it is unavailable", () => {
+    const manifest = {
+      hub: "https://docs.yuna.team/lessons",
+      departments: ["dev", "security", "ops", "publicity", "public"].map((id) => ({
+        id, url: `https://docs.yuna.team/lessons/${id}`, count: id === "ops" ? 2 : 0,
+      })),
+    };
+    for (const { slug, department, path } of directions) {
+      const key = `lesson-plan-${slug ? `${slug}-` : ""}empty`;
+      const context = frontend(department);
+      assertResourceAction(action(editableActions(paint(context, { terms: [] }), key), "primaryAction"), path, `${key}: before manifest`);
+      vm.runInContext(`lessonResources = ${JSON.stringify(manifest)}`, context);
+      const expected = slug === "" || slug === "ops" ? path : null;
+      const block = editableActions(paint(context, { terms: [] }), key);
+      assertResourceAction(action(block, "primaryAction"), expected, `${key}: after manifest`);
+    }
+    const hub = frontend("");
+    vm.runInContext(`lessonResources = ${JSON.stringify(manifest)}`, hub);
+    assert.match(hub.lessonResourceActionHtml("", "授课资料"), /title="知识库已收录 2 篇讲义"/);
+    assert.match(hub.lessonResourceActionHtml("ops", "运维资料"), />运维资料<span class="arrow"/);
   });
 
   it("renders specific course notes and attachment links directly without routing through the resource hub", () => {

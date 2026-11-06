@@ -133,9 +133,9 @@ npm run dev
 
 管理员可在部门页的「编辑授课计划」中维护该部门的学期主题与课次；总览编辑器可统一管理学期名称、公共说明和所有部门。每个学期的独立主题保存在 `terms[].departmentThemes`（部门名到主题文本的映射），旧课次按已有 `department` 字段归属。四个部门未填写的主题显示「待公布」；公开课只维护具体课次，不设学期授课主题。不需要迁移旧数据。
 
-首页与授课总览的资料入口指向知识库 `https://docs.yuna.team/lessons`；公开课页（含空课表）指向 `https://docs.yuna.team/lessons/public`。开发、网络安全、运维、组宣的分类资料尚未收录，页头与空课表均显示原生禁用按钮「暂无内容」。课表是否为空与历史资料是否存在分别处理；单个课次仍可用原有 `links` 直接链接讲义、课件或录播。
+授课资料以知识库为唯一来源。知识库构建时把五个分类页（`lessons/<方向>.md`）里的讲义清单汇总成 `https://docs.yuna.team/lessons-manifest.json`，官网经同源接口 `GET /api/lesson-resources` 读取（`functions/_shared/lesson-resources.ts` 校验字段，边缘缓存 5 分钟；知识库地址由 `KNOWLEDGE_BASE_URL` 配置）。授课计划各页的「授课资料」按钮（`data-lesson-resource="<方向>"`）默认链接到知识库对应分类页；清单显示该方向 0 篇讲义时自动换成禁用的「暂无内容」，读取失败则保留链接。某部门资料上线只需要在知识库分类页加讲义链接并部署，**官网不用改代码**。单个课次仍可用原有 `links` 直接链接讲义、课件或录播。
 
-这些专用入口的地址由页面结构维护：`data-block-href="fixed"` 忽略旧可编辑块中的地址，保留按钮文字编辑；`data-block-fixed` 使「暂无内容」不受旧文字和地址覆盖，也不显示无效编辑字段。历史 `site_records` 无需覆盖或删除，其他文案与链接仍按原方式编辑。后续某部门资料上线时，同时启用对应 `public/lesson-plan-<方向>.html` 页头与 `public/js/lesson-plan.js` 中的空课表按钮，移除该按钮的 `data-block-fixed`，使用 `https://docs.yuna.team/lessons/<方向>` 并保留 `data-block-href="fixed"`；更新对应回归预期。发布官网改动前确认知识库目录与讲义已可访问。
+资料按钮的地址由页面结构维护：`data-block-href="fixed"` 忽略旧可编辑块中的地址，保留按钮文字编辑；「暂无内容」按钮带 `data-block-fixed`，不受旧文字和地址覆盖，也不进入编辑器。按钮在 HTML 与 `public/js/lesson-plan.js` 的 `lessonResourceActionHtml` 中渲染，清单字段约定见知识库仓库 `shared/lessons-manifest.mjs`，两边改动需同步。
 
 复用官网 R2 附件时，知识库应使用完整 `https://www.yuna.team/media/...` 地址，官网课次的 `links` 也要保留附件直接链接。官网媒体清理不会扫描外站知识库正文，仅保留讲义链接可能让附件被误列为孤儿。
 
@@ -206,7 +206,7 @@ npx wrangler pages secret put GITHUB_BACKUP_TOKEN --project-name yuna-team-new
 `wrangler.toml` 中的公开变量：
 
 ```toml
-PUBLIC_BASE_URL = "https://yuna.liugu.cc"
+PUBLIC_BASE_URL = "https://yuna.team"
 ZITADEL_ISSUER = "https://sso.welain.com"
 ZITADEL_CLIENT_ID = "replace-with-zitadel-client-id"
 ZITADEL_REDIRECT_PATH = "/auth/callback"
@@ -281,6 +281,7 @@ Zitadel 网关不可用时，后台入口页（`/admin-login.html`）提供备�
 - 仅当 `FALLBACK_ADMIN_USER` 与 `FALLBACK_ADMIN_PASSWORD` 两个 secret 都已配置时启用；缺任一个接口返回 404。
 - 凭据核对通过后创建的会话与 OIDC 登录完全同构，用户组直接写入 `CONTROL_GROUP`，拥有全部后台权限；退出登录、会话过期逻辑一致。
 - 密码务必使用高强度随机串（建议 24 位以上）。校验失败统一延迟约 0.8 秒并返回相同文案，不区分账号或密码错误。
+- 失败限流（`functions/_shared/login-throttle.ts`，表 `login_failures`，迁移 `0013`）：同一 IP 15 分钟内失败 5 次、或全站 15 分钟内失败 30 次后返回 429 并带 `Retry-After`；登录成功清除该 IP 的计数。全站上限是为了挡换 IP 的分布式爆破，触发后管理员也需等待窗口结束。
 - 这是应急通道：SSO 恢复后建议轮换或清空这两个 secret。
 
 调试权限时，登录后访问：
@@ -376,7 +377,7 @@ node cli/bin/yuna.mjs join --base http://127.0.0.1:8788   # 本地联调
 旧 Markdown 固定页面迁移到 D1：
 
 ```powershell
-$env:PUBLIC_BASE_URL="https://yuna.liugu.cc"
+$env:PUBLIC_BASE_URL="https://yuna.team"
 $env:ADMIN_SESSION_COOKIE="登录后台后的 yuna_session Cookie 值"
 $env:CONTENT_SOURCE_REF="旧内容所在的 git ref，例如 9e4fd12^"
 npm run db:migrate-pages
@@ -385,7 +386,7 @@ npm run db:migrate-pages
 旧动态文章迁移到 D1：
 
 ```powershell
-$env:PUBLIC_BASE_URL="https://yuna.liugu.cc"
+$env:PUBLIC_BASE_URL="https://yuna.team"
 $env:ADMIN_SESSION_COOKIE="登录后台后的 yuna_session Cookie 值"
 npm run db:migrate-posts
 ```
@@ -393,7 +394,7 @@ npm run db:migrate-posts
 旧授课资料、PDF、压缩包等文件迁移到 R2：
 
 ```powershell
-$env:SITE_BASE_URL="https://yuna.liugu.cc"
+$env:SITE_BASE_URL="https://yuna.team"
 $env:R2_MIGRATION_TOKEN="与 Cloudflare Pages 中一致的 R2_MIGRATION_TOKEN"
 $env:SOURCE_ROOT="D:\System\Desktop\yuna\yuna.team\docs"
 npm run media:migrate

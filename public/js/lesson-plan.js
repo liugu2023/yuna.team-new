@@ -18,6 +18,64 @@ const LESSON_DEPARTMENTS = ["开发部", "网络安全部", "运维部", "组宣
 const LESSON_THEME_DEPARTMENTS = LESSON_DEPARTMENTS.filter((department) => department !== "公开课");
 const LESSON_DEPARTMENT_PAGES = ["dev", "security", "ops", "publicity", "public"];
 
+// ===== 授课资料按钮 =====
+// 讲义只维护在知识库：它构建时把五个分类页的清单汇总成 lessons-manifest.json，
+// 官网经同源接口 /api/lesson-resources 读取。按钮默认是指向知识库分类页的链接
+// （分类页始终存在，拿不到清单也不会是死链）；清单显示该部门 0 篇讲义时换成禁用的「暂无内容」。
+const KNOWLEDGE_BASE_URL = "https://docs.yuna.team";
+let lessonResources = null;
+
+function lessonResourceInfo(page) {
+  const fallback = { url: `${KNOWLEDGE_BASE_URL}/lessons${page ? `/${page}` : ""}`, count: null };
+  if (!lessonResources) return fallback;
+  if (!page) {
+    const count = lessonResources.departments.reduce((sum, entry) => sum + entry.count, 0);
+    return { url: lessonResources.hub || fallback.url, count };
+  }
+  const entry = lessonResources.departments.find((item) => item.id === page);
+  return entry ? { url: entry.url, count: entry.count } : fallback;
+}
+
+function lessonResourceActionHtml(page = "", label = "授课资料") {
+  const department = page ? LESSON_DEPARTMENTS[LESSON_DEPARTMENT_PAGES.indexOf(page)] : "";
+  const { url, count } = lessonResourceInfo(page);
+  if (page && count === 0) {
+    return `<button type="button" class="btn primary" disabled data-lesson-resource="${escapeHtml(page)}" data-block-field="primaryAction" data-block-href="fixed" data-block-fixed data-block-label="主按钮" aria-label="${escapeHtml(department)}授课资料：暂无内容">暂无内容</button>`;
+  }
+  const title = count ? ` title="知识库已收录 ${count} 篇讲义"` : "";
+  return `<a class="btn primary" href="${escapeHtml(url)}" target="_blank" rel="noopener"${title} data-lesson-resource="${escapeHtml(page)}" data-block-field="primaryAction" data-block-href="fixed" data-block-label="主按钮">${escapeHtml(label)}<span class="arrow" aria-hidden="true"></span></a>`;
+}
+
+async function loadLessonResources() {
+  try {
+    const response = await fetch("/api/lesson-resources", { headers: { Accept: "application/json" } });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return Array.isArray(data?.departments) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+// 按最新清单重绘页面上所有资料按钮；链接文字可能被可编辑块改过，沿用当前文字。
+function paintLessonResources(root = document) {
+  root.querySelectorAll("[data-lesson-resource]").forEach((node) => {
+    const label = node.tagName === "A"
+      ? [...node.childNodes].filter((child) => child.nodeType === 3).map((child) => child.textContent).join("").trim()
+      : "";
+    const template = document.createElement("template");
+    template.innerHTML = lessonResourceActionHtml(node.dataset.lessonResource || "", label || "授课资料").trim();
+    node.replaceWith(template.content.firstElementChild);
+  });
+}
+
+async function syncLessonResources() {
+  const resources = await loadLessonResources();
+  if (!resources) return;
+  lessonResources = resources;
+  paintLessonResources();
+}
+
 function lessonPageDepartment() {
   return document.body.dataset.lessonDepartment || "";
 }
@@ -224,6 +282,8 @@ async function loadLessonPlan() {
 async function renderLessonPlan() {
   const container = document.querySelector("[data-lesson-plan]");
   if (!container) return;
+  // 与课表并行读取；先到先画，后到的一方会重绘资料按钮。
+  syncLessonResources();
 
   let plan;
   try {
@@ -447,18 +507,14 @@ function paintLessonKpi(plan) {
 
 function lessonPlanEmptyHtml(department = "") {
   // 兜底文案：数据没入库时访客看到的是这段静态说明（可在页内编辑，块名 lesson-plan-empty），管理员额外看到操作指引。
-  // 资料是否收录与本学期有没有排课无关：公开课历史资料始终可访问。
-  // 四部门资料上线后，同步启用这里及对应 HTML 页头的资料按钮。
-  const resourceHref = !department ? "https://docs.yuna.team/lessons"
-    : department === "公开课" ? "https://docs.yuna.team/lessons/public" : "";
-  const resourceAction = resourceHref
-    ? `<a class="btn primary" href="${resourceHref}" target="_blank" rel="noopener" data-block-field="primaryAction" data-block-href="fixed" data-block-label="主按钮">去知识库看往期<span class="arrow" aria-hidden="true"></span></a>`
-    : `<button type="button" class="btn primary" disabled data-block-field="primaryAction" data-block-href="fixed" data-block-fixed data-block-label="主按钮" aria-label="${escapeHtml(department)}授课资料：暂无内容">暂无内容</button>`;
+  // 资料是否收录与本学期有没有排课无关：按钮状态只看知识库清单（见 lessonResourceActionHtml）。
+  const page = department ? LESSON_DEPARTMENT_PAGES[LESSON_DEPARTMENTS.indexOf(department)] : "";
+  const resourceAction = lessonResourceActionHtml(page, "去知识库看往期");
   return `
     <article class="lesson-plan-empty reveal visible" data-editable-block="lesson-plan-${department ? LESSON_DEPARTMENT_PAGES[LESSON_DEPARTMENTS.indexOf(department)] + "-" : ""}empty" data-editable-title="${escapeHtml(department)}授课计划：还没排课时的说明">
       <span class="lesson-plan-empty-mark" aria-hidden="true"></span>
       <h2 data-block-field="title">${department ? `${escapeHtml(department)}的学期计划正在整理。` : "还没排课。"}</h2>
-      <p data-block-field="body">${department === "公开课" ? "公开课的课次安排会更新在这一页。" : department ? `${escapeHtml(department)}的学期授课主题和课次安排会更新在这一页。` : "新学期的课表定下来就会更新在这一页。"}${resourceHref ? "往期授课资料可以先到知识库查看。" : "本部门的授课资料暂未收录。"}</p>
+      <p data-block-field="body">${department === "公开课" ? "公开课的课次安排会更新在这一页。" : department ? `${escapeHtml(department)}的学期授课主题和课次安排会更新在这一页。` : "新学期的课表定下来就会更新在这一页。"}往期授课资料收录在知识库。</p>
       <div class="hero-actions">
         ${resourceAction}
         <a class="btn secondary" href="/departments.html" data-block-field="secondaryAction" data-block-href data-block-label="次按钮">先看看各部门在做什么</a>

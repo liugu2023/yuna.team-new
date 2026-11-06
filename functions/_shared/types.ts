@@ -3,6 +3,8 @@ export interface Env {
   BLOG_BUCKET: R2Bucket;
   SITE_NAME: string;
   PUBLIC_BASE_URL: string;
+  // 知识库站点地址，授课资料清单从这里读取；未配置时用 https://docs.yuna.team
+  KNOWLEDGE_BASE_URL?: string;
   ZITADEL_ISSUER: string;
   ZITADEL_CLIENT_ID: string;
   ZITADEL_CLIENT_SECRET: string;

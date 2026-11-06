@@ -14,6 +14,8 @@ bucket_name = "cloudflare-markdown-blog"
 [vars]
 SITE_NAME = "YUNA blog"
 PUBLIC_BASE_URL = "https://yuna.team"
+# 知识库站点；授课计划页的「授课资料」按钮按它的 /lessons-manifest.json 自动启用或显示「暂无内容」
+KNOWLEDGE_BASE_URL = "https://docs.yuna.team"
 ZITADEL_ISSUER = "https://sso.welain.com"
 ZITADEL_CLIENT_ID = "382015127156752388"
 ZITADEL_REDIRECT_PATH = "/auth/callback"
