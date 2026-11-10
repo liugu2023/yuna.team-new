@@ -32,14 +32,18 @@
     box-shadow var(--dur-2) var(--ease),
     transform var(--dur-2) var(--ease);
 }
-.btn:active:not(:disabled) { transform: translateY(1px); }
+/* 按下：轻压 + 收缩（悬停态见下方 hover:hover 块，触屏不留“粘住”的悬停色） */
+.btn:active:not(:disabled, [aria-disabled="true"]) {
+  transform: translateY(1px) scale(.985);
+  transition-duration: var(--dur-1);
+}
 
 .btn.primary {
   background: var(--btn-primary-bg);
   color: var(--btn-primary-fg);
   box-shadow: var(--btn-primary-shadow);
 }
-.btn.primary:hover { background: var(--btn-primary-bg-hover); color: var(--btn-primary-fg); }
+.btn.primary:active:not(:disabled, [aria-disabled="true"]) { box-shadow: var(--btn-primary-shadow-active); }
 
 .btn.secondary {
   border-color: var(--c-border-strong);
@@ -47,23 +51,27 @@
   color: var(--c-text);
   box-shadow: var(--shadow-xs);
 }
-.btn.secondary:hover {
-  border-color: var(--c-text-3);
-  background: var(--c-surface);
-  color: var(--c-text);
-}
 
 .btn.ghost { background: transparent; color: var(--c-text-2); }
-.btn.ghost:hover { background: var(--c-surface-2); color: var(--c-text); }
 
-/* 墨色实心：浅底上的次强调（例如顶栏的“加入我们”） */
-.btn.ink { background: var(--ink-900); color: #fff; box-shadow: var(--shadow-sm); }
-.btn.ink:hover { background: var(--navy-700); color: #fff; }
+/* 墨色实心：浅底上的次强调（例如顶栏的“加入我们”）；深色容器里自动换成浅色半透明 */
+.btn.ink { background: var(--btn-ink-bg); color: var(--btn-ink-fg); box-shadow: var(--shadow-sm); }
 
 .btn.danger,
 button.danger { border-color: transparent; background: var(--c-danger-soft); color: var(--c-danger); }
-.btn.danger:hover,
-button.danger:hover { background: var(--c-danger); color: #fff; }
+
+/* 悬停只给真鼠标，并且跳过禁用 / 处理中的按钮（否则禁用的“删除”悬停会变成整块红色） */
+@media (hover: hover) {
+  .btn.primary:not(:disabled, [aria-disabled="true"]):hover { background: var(--btn-primary-bg-hover); color: var(--btn-primary-fg); }
+  .btn.secondary:not(:disabled, [aria-disabled="true"]):hover {
+    border-color: var(--c-text-3);
+    background: var(--c-surface-2);
+    color: var(--c-text);
+  }
+  .btn.ghost:not(:disabled, [aria-disabled="true"]):hover { background: var(--c-surface-2); color: var(--c-text); }
+  .btn.ink:not(:disabled, [aria-disabled="true"]):hover { background: var(--btn-ink-bg-hover); color: var(--btn-ink-fg); }
+  :is(.btn.danger, button.danger):not(:disabled, [aria-disabled="true"]):hover { background: var(--c-danger); color: #fff; }
+}
 button.danger:not(.btn) {
   height: 30px;
   padding: 0 var(--space-3);
@@ -80,6 +88,23 @@ button.danger:not(.btn) {
 .btn:disabled,
 .btn[aria-disabled="true"],
 button:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+/* 写在 <a> 上的禁用按钮也不能被点开 */
+.btn[aria-disabled="true"] { pointer-events: none; }
+
+/* 处理中：<button aria-busy="true">（setButtonBusy / withLockedButtons 写入）。
+   文字左侧出现转动的细环，按钮保持可读，不像普通禁用那样褪成半透明。 */
+.btn[aria-busy="true"] { opacity: .85; cursor: progress; }
+.btn[aria-busy="true"]::before {
+  content: "";
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  opacity: .8;
+  animation: fx-spin .7s linear infinite;
+}
 
 /* 箭头：CSS 画的“→”，悬停时箭杆伸出、箭头前推。放在 .btn / .arrow-link / 任意链接里：<span class="arrow" aria-hidden="true"></span> */
 .arrow {
@@ -147,7 +172,33 @@ button:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
   line-height: 1;
   transition: background-color var(--motion), color var(--motion);
 }
-.icon-button:hover { background: var(--c-surface-2); color: var(--c-text); }
+@media (hover: hover) {
+  .icon-button:not(:disabled):hover { background: var(--c-surface-2); color: var(--c-text); }
+}
+.icon-button:active:not(:disabled) { background: var(--c-line-strong); }
+
+/* 关闭按钮 .icon-button.is-close：叉号用 CSS 画（不同字体里的“×”字形高低不一，在圆里会偏）。
+   按钮里的“×”文字保留作无样式兜底，这里把它隐藏；读屏读 aria-label。 */
+.icon-button.is-close { position: relative; font-size: 0; }
+.icon-button.is-close::before,
+.icon-button.is-close::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 1.5px;
+  margin: -.75px 0 0 -7px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(45deg);
+  transition: transform var(--dur-2) var(--ease);
+}
+.icon-button.is-close::after { transform: rotate(-45deg); }
+@media (hover: hover) {
+  .icon-button.is-close:hover::before { transform: rotate(135deg); }
+  .icon-button.is-close:hover::after { transform: rotate(45deg); }
+}
 
 /* =========================================================
    胶囊：标签 / 公告徽标 / 键帽
@@ -199,7 +250,9 @@ button:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
   box-shadow: var(--shadow-xs);
   transition: border-color var(--motion), color var(--motion), box-shadow var(--motion);
 }
-a.pill:hover { border-color: rgba(var(--brand-rgb), .35); color: var(--c-text); box-shadow: var(--shadow-sm); }
+@media (hover: hover) {
+  a.pill:hover { border-color: rgba(var(--brand-rgb), .35); color: var(--c-text); box-shadow: var(--shadow-sm); }
+}
 .pill-dot {
   position: relative;
   width: 8px;
@@ -390,8 +443,10 @@ textarea.is-dragover,
   font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
 }
-.filter-chip:hover { border-color: rgba(var(--brand-rgb), .4); color: var(--c-brand-strong); }
-.filter-chip:active { transform: scale(.97); }
+@media (hover: hover) {
+  .filter-chip:not(:disabled):hover { border-color: rgba(var(--brand-rgb), .4); color: var(--c-brand-strong); }
+}
+.filter-chip:active:not(:disabled) { transform: scale(.97); }
 .filter-chip.is-active {
   border-color: rgba(var(--brand-rgb), .35);
   background: var(--c-brand-soft);
@@ -665,10 +720,12 @@ a.author-chip:hover { color: var(--c-brand); }
   cursor: pointer;
   transition: color var(--motion), background-color var(--motion), box-shadow var(--motion);
 }
-.tab:hover,
-.team-term-button:hover,
-.resource-tabs > button:hover,
-.resource-tabs > a:hover { color: var(--c-text); }
+@media (hover: hover) {
+  .tab:hover,
+  .team-term-button:hover,
+  .resource-tabs > button:hover,
+  .resource-tabs > a:hover { color: var(--c-text); }
+}
 .tab.active, .tab.is-active,
 .team-term-button.active, .team-term-button.is-active,
 .resource-tabs > .active, .resource-tabs > .is-active {
@@ -809,6 +866,14 @@ a.author-chip:hover { color: var(--c-brand); }
   box-shadow: var(--shadow-sm);
 }
 .theme-dark .editable-block-actions .btn { background: var(--navy-800); }
+/* 保持品牌色：否则会被 .btn.secondary 的悬停（墨色边框 + 正文色）盖成灰色 */
+@media (hover: hover) {
+  .editable-block-actions .btn.secondary:not(:disabled, [aria-disabled="true"]):hover {
+    border-color: var(--c-brand);
+    background: var(--c-brand-soft);
+    color: var(--c-brand-strong);
+  }
+}
 /* 触屏没有悬停：按钮常显并回到文档流 */
 @media (hover: none) {
   .editable-block-actions {
@@ -966,6 +1031,12 @@ a.author-chip:hover { color: var(--c-brand); }
 }
 .article-body .code-copy {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  /* 文案在“复制 / 已复制 / 复制失败”间切换，给足最小宽度，右对齐时按钮不左右跳 */
+  min-width: 76px;
   height: 26px;
   padding: 0 10px;
   border: 1px solid transparent;
@@ -977,8 +1048,22 @@ a.author-chip:hover { color: var(--c-brand); }
   cursor: pointer;
   transition: color var(--motion), border-color var(--motion), background-color var(--motion);
 }
-.article-body .code-copy:hover { border-color: var(--c-line-strong); color: var(--c-text); }
-.article-body .code-copy.is-done { color: var(--c-success); }
+@media (hover: hover) {
+  .article-body .code-copy:not(.is-done, .is-failed):hover { border-color: var(--c-line-strong); color: var(--c-text); }
+}
+.article-body .code-copy.is-done { background: var(--c-success-soft); color: var(--c-success); }
+.article-body .code-copy.is-failed { background: var(--c-danger-soft); color: var(--c-danger); }
+/* 成功时文字前出现一个 CSS 画的对勾 */
+.article-body .code-copy.is-done::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 4px;
+  margin-top: -2px;
+  border-bottom: 1.5px solid currentColor;
+  border-left: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
 .article-body .code-block > pre {
   margin: 0;
   border: 0;
@@ -1141,10 +1226,12 @@ a.author-chip:hover { color: var(--c-brand); }
 /* 触屏：按钮扩大实际尺寸，小链接 / 胶囊用 ::after 补足热区。 */
 @media (hover: none) {
   /* 按钮直接增大布局尺寸，避免相邻操作的外扩热区互相覆盖。 */
-  .btn.compact, .icon-button, .article-body .code-copy {
+  .btn.compact, .icon-button {
     min-width: 40px;
     min-height: 40px;
   }
+  /* 复制按钮本身已有 76px 最小宽度，这里只补高度（同特异性，写 min-width 会把它压回 40px） */
+  .article-body .code-copy { min-height: 40px; }
 
   /* 整卡链接和已有装饰箭头的控件保留各自的 ::after。 */
   :is(.tab, .team-term-button, .filter-chip, .team-jump > a, .post-back, .post-hero-tags > a, .dept-crumbs > a,

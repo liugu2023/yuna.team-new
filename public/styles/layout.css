@@ -136,14 +136,14 @@
   order: 2;
   margin-left: 6px;
   padding: 0 16px;
-  background: var(--ink-900);
-  color: #fff;
+  background: var(--btn-ink-bg);
+  color: var(--btn-ink-fg);
   font-weight: 600;
   box-shadow: var(--shadow-sm);
 }
 .nav .nav-cta:hover,
 .nav .nav-cta.active,
-.nav .nav-cta[aria-current="page"] { background: var(--navy-700); color: #fff; }
+.nav .nav-cta[aria-current="page"] { background: var(--btn-ink-bg-hover); color: var(--btn-ink-fg); }
 
 /* 汉堡按钮（yuna-ui.js 注入），≤1024px 显示 */
 .nav-toggle {

@@ -174,13 +174,16 @@ function openFriendLinksEditor(state) {
   teardownDismiss = setupModalDismiss(modal, close);
 
   modal.querySelector("[data-friend-links-close]").onclick = close;
-  modal.querySelector("[data-friend-links-save]").onclick = async () => {
+  const friendLinksSave = modal.querySelector("[data-friend-links-save]");
+  friendLinksSave.onclick = async () => {
+    if (friendLinksSave.disabled) return;
     const nextState = {
       title: titleInput.value.trim() || DEFAULT_FRIEND_LINKS.title,
       links: parseFriendLinksInput(linksInput.value),
     };
 
     message.textContent = "正在保存...";
+    setButtonBusy(friendLinksSave, true);
     try {
       await saveSiteJsonRecord(FRIEND_LINKS_KEY, nextState.title, nextState);
       document.querySelectorAll(".footer").forEach((footer) => {
@@ -191,6 +194,8 @@ function openFriendLinksEditor(state) {
       close();
     } catch (error) {
       message.textContent = error.message;
+    } finally {
+      setButtonBusy(friendLinksSave, false);
     }
   };
 }
@@ -226,7 +231,7 @@ function ensureFriendLinksModal() {
           <h2>编辑友链</h2>
           <p class="meta">保存后写入 D1 数据库，并同步到所有页面页脚。</p>
         </div>
-        <button type="button" class="icon-button" data-friend-links-close aria-label="关闭编辑器">×</button>
+        <button type="button" class="icon-button is-close" data-friend-links-close aria-label="关闭编辑器">×</button>
       </div>
       <div class="modal-body">
         <section class="editor-shell admin-form">
@@ -334,13 +339,16 @@ function openFooterCopyEditor(footer) {
   teardownDismiss = setupModalDismiss(modal, close);
 
   modal.querySelector("[data-footer-copy-close]").onclick = close;
-  modal.querySelector("[data-footer-copy-save]").onclick = async () => {
+  const footerCopySave = modal.querySelector("[data-footer-copy-save]");
+  footerCopySave.onclick = async () => {
+    if (footerCopySave.disabled) return;
     const nextState = {
       left: leftInput.value.trim(),
       right: rightInput.value.trim(),
     };
 
     message.textContent = "正在保存...";
+    setButtonBusy(footerCopySave, true);
     try {
       await saveSiteJsonRecord(key, "页脚文案", nextState);
       document.querySelectorAll(".footer").forEach((item) => {
@@ -352,6 +360,8 @@ function openFooterCopyEditor(footer) {
       close();
     } catch (error) {
       message.textContent = error.message;
+    } finally {
+      setButtonBusy(footerCopySave, false);
     }
   };
 }
@@ -371,7 +381,7 @@ function ensureFooterCopyModal() {
           <h2>编辑页脚</h2>
           <p class="meta">保存后写入 D1 数据库，仅更新当前页面类型的页脚文案。</p>
         </div>
-        <button type="button" class="icon-button" data-footer-copy-close aria-label="关闭编辑器">×</button>
+        <button type="button" class="icon-button is-close" data-footer-copy-close aria-label="关闭编辑器">×</button>
       </div>
       <div class="modal-body">
         <section class="editor-shell admin-form">

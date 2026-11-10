@@ -439,7 +439,7 @@ function openEditableBlockEditor(block) {
     }
 
     message.textContent = "正在保存...";
-    blockSaveButton.disabled = true;
+    setButtonBusy(blockSaveButton, true);
     try {
       const title = block.dataset.editableTitle || nextState.fields.title || key;
       await saveSiteJsonRecord(key, title, await mergeWithStoredBlock(key, nextState));
@@ -449,7 +449,7 @@ function openEditableBlockEditor(block) {
     } catch (error) {
       message.textContent = error.message;
     } finally {
-      blockSaveButton.disabled = false;
+      setButtonBusy(blockSaveButton, false);
     }
   };
 }
@@ -469,7 +469,7 @@ function ensureEditableBlockModal() {
           <h2 data-block-editor-heading>编辑文案</h2>
           <p class="meta">保存后写入 D1 数据库，并保留增量备份。</p>
         </div>
-        <button type="button" class="icon-button" data-block-editor-close aria-label="关闭编辑器">×</button>
+        <button type="button" class="icon-button is-close" data-block-editor-close aria-label="关闭编辑器">×</button>
       </div>
       <div class="modal-body">
         <section class="editor-shell admin-form">

@@ -33,7 +33,7 @@ function openStaticPageEditor(pageState, onSaved) {
     const markdown = markdownInput.value;
     const title = titleInput.value.trim() || firstHeading(markdown) || "页面";
     message.textContent = "正在保存...";
-    pageSaveButton.disabled = true;
+    setButtonBusy(pageSaveButton, true);
 
     try {
       if (pageState.save) {
@@ -54,7 +54,7 @@ function openStaticPageEditor(pageState, onSaved) {
     } catch (error) {
       message.textContent = error.message;
     } finally {
-      pageSaveButton.disabled = false;
+      setButtonBusy(pageSaveButton, false);
     }
   };
 
@@ -121,7 +121,7 @@ function ensureStaticPageEditorModal() {
           <h2 data-page-editor-heading>编辑页面</h2>
           <p class="meta" data-page-editor-helper>保存后写入 D1 数据库。</p>
         </div>
-        <button type="button" class="icon-button" data-page-editor-close aria-label="关闭编辑器">×</button>
+        <button type="button" class="icon-button is-close" data-page-editor-close aria-label="关闭编辑器">×</button>
       </div>
       <div class="modal-body">
         <section class="editor-shell admin-form">

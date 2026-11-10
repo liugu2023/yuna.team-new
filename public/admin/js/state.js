@@ -77,18 +77,29 @@ const ADMIN_PAGE_SIZE = 10;
 // 作者与最后编辑人默认署协会名，不再取登录账号；两个字段都可手动改。
 const DEFAULT_CREDIT_NAME = "网络信息协会";
 
+// 最近一次按下的按钮：Safari 点击按钮不会聚焦它，只看 activeElement 认不出是谁触发的。
+let lastPressedButton = null;
+document.addEventListener("pointerdown", (event) => {
+  lastPressedButton = event.target instanceof Element ? event.target.closest("button") : null;
+}, true);
+
 // 异步操作期间锁住触发按钮：双击「发布」会创建两篇文章，导入/同步重复触发同理。
+// 同组按钮全部禁用；真正被点的那个额外显示处理中（aria-busy → 转动细环），
+// 认不出是谁（如键盘回车之外的程序触发）且只有一个按钮时就标它。
 async function withLockedButtons(selector, task) {
   const buttons = Array.from(document.querySelectorAll(selector));
   if (buttons.some((button) => button.disabled)) return;
+  const trigger = buttons.find((button) => button === document.activeElement || button === lastPressedButton)
+    || (buttons.length === 1 ? buttons[0] : null);
   buttons.forEach((button) => {
     button.disabled = true;
   });
+  if (trigger) setButtonBusy(trigger, true);
   try {
     await task();
   } finally {
     buttons.forEach((button) => {
-      button.disabled = false;
+      setButtonBusy(button, false);
     });
   }
 }

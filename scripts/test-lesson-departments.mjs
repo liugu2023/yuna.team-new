@@ -34,6 +34,7 @@ function frontend(department = "", search = "") {
     URLSearchParams,
     escapeHtml,
     safeContactLinkUrl: (link) => link.url,
+    setButtonBusy: (button, busy) => { if (button) button.disabled = Boolean(busy); },
   });
   vm.runInContext(source, context);
   return context;

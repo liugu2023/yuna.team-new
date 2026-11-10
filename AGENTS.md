@@ -188,8 +188,11 @@ public/
 
 组件皮肤是同一套：白底、1px `--c-line`、`--r-lg`、`--shadow-xs`、24px 内边距。写新组件前先看这里有没有现成的。
 
-**按钮**：`.btn` + 修饰 `.primary` `.secondary` `.ghost` `.ink` `.danger`；尺寸 `.lg`（48px，首屏 CTA）`.compact`（32px）`.block`（整宽）。全部胶囊形。禁用态 `.btn:disabled`、`.btn[aria-disabled="true"]`、`button:disabled`。
-`.arrow` 是 CSS 画的箭头，放在 `a`/`button` 的直接子级，悬停或键盘聚焦时箭杆伸出、箭头前推 —— 不要用文字或 emoji 箭头（`posts.js` 模板里的「阅读全文 →」是历史文案，可以不动）。`.arrow-link` 是区块头右侧的品牌色文字链接 + 箭头。`.icon-button` 是 36px 圆形图标按钮（弹窗关闭）。不带 `.btn` 的 `button.danger` 是后台 30px 小号危险按钮。注意危险态的选择器是 `.btn.danger, button.danger`（`components.css:63`）：写在 `<button>` 上可以只用 `.danger`，写在其它元素上必须用 `.btn.danger`。
+**按钮**：`.btn` + 修饰 `.primary` `.secondary` `.ghost` `.ink` `.danger`；尺寸 `.lg`（48px，首屏 CTA）`.compact`（32px）`.block`（整宽）。全部胶囊形。禁用态 `.btn:disabled`、`.btn[aria-disabled="true"]`（另加 `pointer-events:none`，写在 `<a>` 上也点不开）、`button:disabled`。
+- **悬停只写在 `@media (hover: hover)` 里，并跳过禁用**（`:not(:disabled, [aria-disabled="true"]):hover`）：触屏点完不会"粘住"悬停色，禁用的危险按钮悬停也不会变成整块红。新写按钮/胶囊的悬停照此办理。
+- **处理中**：`<button aria-busy="true">` 在文字左侧画转动细环（`fx-spin`，reduced-motion 下停成静止缺口环）。JS 一律用 `core.js` 的 `setButtonBusy(button, busy)`（同时管 `disabled` 与 `aria-busy`，空值安全）；后台 `withLockedButtons` 会锁住整组按钮、只给真正被点的那个加处理中。旁边 `.meta` 的"正在保存..."文字照旧保留。
+- `.ink` 的颜色走 `--btn-ink-*`（`.theme-dark` 里换成浅色半透明），顶栏 `.nav-cta` 共用这组变量；`.primary` 按下时阴影收到 `--btn-primary-shadow-active`。
+`.arrow` 是 CSS 画的箭头，放在 `a`/`button` 的直接子级，悬停或键盘聚焦时箭杆伸出、箭头前推 —— 不要用文字或 emoji 箭头（`posts.js` 模板里的「阅读全文 →」是历史文案，可以不动）。`.arrow-link` 是区块头右侧的品牌色文字链接 + 箭头。`.icon-button` 是 36px 圆形图标按钮（弹窗关闭）；关闭按钮写 `class="icon-button is-close"`，叉号由 CSS 画（按钮里的"×"文字保留作兜底、被隐藏），悬停时旋转 90°。不带 `.btn` 的 `button.danger` 是后台 30px 小号危险按钮。注意危险态的选择器是 `.btn.danger, button.danger`（`components.css:63`）：写在 `<button>` 上可以只用 `.danger`，写在其它元素上必须用 `.btn.danger`。
 
 **标签 / 胶囊 / 键帽**：`.tag`（24px 胶囊）+ `.is-brand/.is-success/.is-warning/.is-danger`；`.contact-row` 是一行标签容器。**容器 `[data-block-tags]` 被 `editable-blocks.js` 读取，不能改名**；它内部用 `.contact-row` 排一行、单项是 `.tag`（`posts.js` 与 editable-blocks 都往这里填内容）。`.pill` + `.pill-dot` 是公告式胶囊（圆点带脉冲）。`kbd` / `.kbd` 键帽，配合 `.input-affix` 做输入框内提示（聚焦或输入后自动淡出）。
 
@@ -216,7 +219,7 @@ public/
 
 **正文 `.article-body`**（文章、固定页、部门页、后台预览共用，17px/1.85）：
 - 标题带 `scroll-margin-top` 和 `#` 锚点 `.heading-anchor`（悬停出现、触屏半透明常显、跳转后短暂变品牌色）。
-- 代码块 `.code-block > .code-block-head(.code-block-lang + button.code-copy)`，复制成功加 `.code-copy.is-done`；表格 `.table-wrap`（外圈圆角细边 + 横向滚动）；`.link-button`、`.attach-item`；提示块 `.custom-block.tip/.note/.warning/.danger` + `.custom-block-title`；`.article-body > .empty-state:only-child`；`hr` 是居中短线。
+- 代码块 `.code-block > .code-block-head(.code-block-lang + button.code-copy)`，复制成功加 `.code-copy.is-done`（浅绿底 + CSS 对勾）、失败加 `.is-failed`，按钮有 76px 最小宽度防止文案切换时跳动；表格 `.table-wrap`（外圈圆角细边 + 横向滚动）；`.link-button`、`.attach-item`；提示块 `.custom-block.tip/.note/.warning/.danger` + `.custom-block-title`；`.article-body > .empty-state:only-child`；`hr` 是居中短线。
 - 增强脚本：`markdown.js` 的 `enhanceArticleBody(el)`（幂等）给 h1–h4 分配 `article-…` id 并追加 `.heading-anchor`，把 `<pre>` 包成 `.code-block`。yuna-ui.js 会扫描页面上所有 `.article-body`（含之后插入/重渲染的）自动调用，posts.js 渲染文章后也会调用一次。**新页面只要把 Markdown 渲染进 `.article-body` 就自动获得这些增强。**
 - 正文自身不画边框/底色；需要面板时由页面给**外层容器**加（`[data-static-page] > .article-body`、`[data-department-markdown-page] > .article-body`），不要在面板里再套一层卡片。
 

@@ -15,8 +15,10 @@
 .page-cli .cli-command-line { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--c-line-strong); border-radius: var(--r-sm); background: var(--c-surface); box-shadow: var(--shadow-xs); }
 .page-cli .cli-command-line code { min-width: 0; flex: 1; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .page-cli .cli-prompt { flex: none; color: var(--c-brand); font-family: var(--font-mono); font-weight: 600; }
-.page-cli .cli-copy { flex: none; min-height: 36px; padding: var(--space-1) var(--space-3); border: 1px solid var(--c-line); border-radius: var(--r-xs); color: var(--c-brand-strong); background: var(--c-brand-soft); font-size: var(--fs-xs); font-weight: 600; transition: border-color var(--motion), background-color var(--motion); }
-.page-cli .cli-copy:hover { border-color: var(--c-brand); background: var(--blue-100); }
+.page-cli .cli-copy { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 64px; min-height: 36px; padding: var(--space-1) var(--space-3); border: 1px solid var(--c-line); border-radius: var(--r-xs); color: var(--c-brand-strong); background: var(--c-brand-soft); font-size: var(--fs-xs); font-weight: 600; transition: border-color var(--motion), background-color var(--motion); }
+@media (hover: hover) {
+  .page-cli .cli-copy:hover { border-color: var(--c-brand); background: var(--blue-100); }
+}
 .page-cli .cli-copy[aria-busy="true"] { cursor: wait; opacity: .7; }
 .page-cli .cli-copy-status { margin: 0; color: var(--c-brand-strong); font-size: var(--fs-xs); }
 .page-cli .cli-copy-status:not(:empty) { padding-top: var(--space-2); }

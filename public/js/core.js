@@ -194,6 +194,15 @@ function setupModalDismiss(modal, close) {
   };
 }
 
+// 异步操作期间把按钮切到“处理中”：禁用防重复提交 + aria-busy（components.css 据此画转动细环）。
+// 空值安全，button 不存在时什么也不做。
+function setButtonBusy(button, busy) {
+  if (!button) return;
+  button.disabled = Boolean(busy);
+  if (busy) button.setAttribute("aria-busy", "true");
+  else button.removeAttribute("aria-busy");
+}
+
 function saveSiteMarkdownRecord(key, title, markdown) {
   return fetchJson(`/api/admin/site/${encodeURIComponent(key)}`, {
     method: "PUT",

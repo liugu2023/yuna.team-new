@@ -184,7 +184,8 @@
    fx-ping          圆点外扩的光圈（缩放 + 淡出），可调 --ping-from / --ping-to / --ping-alpha
    fx-halo          元素自身的 box-shadow 光晕外扩（时间轴节点、倒计时圆点）
    fx-flow          沿连线横向流动的光点（.viz-link i）
-   fx-target-flash  锚点跳转后标题短暂变品牌色 */
+   fx-target-flash  锚点跳转后标题短暂变品牌色
+   fx-spin          处理中按钮的转动细环（.btn[aria-busy="true"]::before）；reduced-motion 下停在静止的缺口圆环 */
 @keyframes fx-ping {
   0% { opacity: var(--ping-alpha, .6); transform: scale(var(--ping-from, .6)); }
   70%, 100% { opacity: 0; transform: scale(var(--ping-to, 1.5)); }
@@ -197,6 +198,7 @@
   from { transform: translateX(-100%); }
   to { transform: translateX(250%); }
 }
+@keyframes fx-spin { to { transform: rotate(360deg); } }
 @keyframes fx-target-flash {
   0%, 30% { color: var(--c-brand); }
   100% { color: inherit; }

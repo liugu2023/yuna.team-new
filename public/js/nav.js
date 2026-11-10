@@ -33,7 +33,7 @@ function initFallbackLogin() {
     const password = form.password.value;
     if (!username || !password) return;
 
-    if (submit) submit.disabled = true;
+    setButtonBusy(submit, true);
     if (message) {
       message.hidden = true;
       message.textContent = "";
@@ -50,7 +50,7 @@ function initFallbackLogin() {
         message.textContent = error.message || "登录失败，请稍后再试。";
         message.hidden = false;
       }
-      if (submit) submit.disabled = false;
+      setButtonBusy(submit, false);
     }
   });
 }

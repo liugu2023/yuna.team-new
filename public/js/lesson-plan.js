@@ -700,7 +700,7 @@ function ensureLessonPlanEditorModal() {
           <p class="meta">日期和起止时间全部确定后，课程才会加入日历订阅。所有时间均为北京时间。</p>
           <p class="meta" data-lesson-editor-scope></p>
         </div>
-        <button type="button" class="icon-button" data-lesson-plan-close aria-label="关闭编辑器">×</button>
+        <button type="button" class="icon-button is-close" data-lesson-plan-close aria-label="关闭编辑器">×</button>
       </div>
       <div class="modal-body">
         <section class="editor-shell admin-form lesson-plan-editor">
@@ -1004,7 +1004,7 @@ function openLessonPlanEditor(plan, onSaved) {
     // terms 的数组顺序就是页面顺序：编辑框里最上面那届排最前，存库后不会被标签字典序打乱。
     let nextPlan = normalizeLessonPlan({ title: titleInput.value.trim(), terms });
     setMessage("正在保存...");
-    saveButton.disabled = true;
+    setButtonBusy(saveButton, true);
     let saved = false;
     try {
       if (department) {
@@ -1023,7 +1023,7 @@ function openLessonPlanEditor(plan, onSaved) {
         ? `已保存，但刷新课表失败：${error.message}。请刷新页面查看最新课表。`
         : `保存失败：${error.message}。页面显示的仍是旧数据，请重试。`, true);
     } finally {
-      saveButton.disabled = false;
+      setButtonBusy(saveButton, false);
     }
   };
 }

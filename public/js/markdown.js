@@ -451,10 +451,11 @@ function enhanceArticleBody(body) {
       }
       button.textContent = ok ? "已复制" : "复制失败";
       button.classList.toggle("is-done", ok);
+      button.classList.toggle("is-failed", !ok);
       clearTimeout(timer);
       timer = setTimeout(() => {
         button.textContent = "复制";
-        button.classList.remove("is-done");
+        button.classList.remove("is-done", "is-failed");
       }, 1800);
     });
   });

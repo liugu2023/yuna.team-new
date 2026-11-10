@@ -61,6 +61,10 @@
   --btn-primary-bg-hover: var(--blue-700);
   --btn-primary-fg: #ffffff;
   --btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 1px 2px rgba(var(--brand-rgb), .3), 0 6px 16px -6px rgba(var(--brand-rgb), .55);
+  --btn-primary-shadow-active: inset 0 1px 0 rgba(255, 255, 255, .12), 0 1px 1px rgba(var(--brand-rgb), .3), 0 2px 6px -3px rgba(var(--brand-rgb), .45);
+  --btn-ink-bg: var(--ink-900);
+  --btn-ink-bg-hover: var(--navy-700);
+  --btn-ink-fg: #ffffff;
   --spot-color: rgba(var(--brand-rgb), .55);
   --spot-fill: rgba(var(--brand-rgb), .06);
   --grad-text: linear-gradient(100deg, var(--blue-700) 0%, var(--blue-600) 40%, var(--c-accent-b) 100%);
@@ -188,6 +192,10 @@
   --btn-primary-bg-hover: #e4eef7;
   --btn-primary-fg: var(--navy-900);
   --btn-primary-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px -8px rgba(108, 184, 234, .5);
+  --btn-primary-shadow-active: 0 1px 1px rgba(0, 0, 0, .3), 0 2px 8px -4px rgba(108, 184, 234, .45);
+  --btn-ink-bg: rgba(255, 255, 255, .1);
+  --btn-ink-bg-hover: rgba(255, 255, 255, .16);
+  --btn-ink-fg: #eef4fa;
   --spot-color: rgba(108, 184, 234, .6);
   --spot-fill: rgba(108, 184, 234, .07);
   --grad-text: linear-gradient(100deg, #ffffff 0%, #cfe6f7 45%, #6cb8ea 100%);
