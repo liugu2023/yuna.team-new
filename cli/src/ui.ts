@@ -1,7 +1,10 @@
 // 终端输出小工具：颜色、中英混排宽度、折行、对齐。
 // 中文字符占两列，所有对齐都要按“显示宽度”而不是字符串长度算，否则表格会歪。
 
-const COLOR_ENABLED = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR && process.env.TERM !== "dumb";
+// 颜色开关：NO_COLOR 或 FORCE_COLOR=0 始终禁用；显式设置 FORCE_COLOR 时强制启用；其余按 stdout TTY 与 TERM 判断。
+const FORCE_COLOR = Boolean(process.env.FORCE_COLOR && process.env.FORCE_COLOR !== "0");
+const COLOR_ENABLED = !process.env.NO_COLOR && process.env.FORCE_COLOR !== "0"
+  && (FORCE_COLOR || (Boolean(process.stdout.isTTY) && process.env.TERM !== "dumb"));
 
 const wrap = (code: number) => (text: string): string =>
   COLOR_ENABLED ? `\u001b[${code}m${text}\u001b[0m` : text;

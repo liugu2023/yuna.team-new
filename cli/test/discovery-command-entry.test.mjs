@@ -119,6 +119,39 @@ describe("discovery command entry", () => {
     assert.equal(requests.length, 0);
   });
 
+  test("mistyped commands suggest the closest command without dumping full help", async () => {
+    const postTypo = await cli(["post"]);
+    assert.equal(postTypo.code, 1);
+    assert.match(postTypo.stderr, /yuna posts/);
+    assert.doesNotMatch(postTypo.stderr, /全局参数/);
+    const gameTypo = await cli(["packet"]);
+    assert.equal(gameTypo.code, 1);
+    assert.match(gameTypo.stderr, /yuna play packet/);
+    const editTypo = await cli(["docotr"]);
+    assert.equal(editTypo.code, 1);
+    assert.match(editTypo.stderr, /yuna doctor/);
+    const helpTypo = await cli(["help", "lessons"]);
+    assert.equal(helpTypo.code, 1);
+    assert.match(helpTypo.stderr, /yuna lesson/);
+  });
+
+  test("FORCE_COLOR enables ANSI colors in piped output while NO_COLOR still disables them", async () => {
+    const baseEnv = { ...process.env };
+    delete baseEnv.NO_COLOR;
+    const forced = await exec(process.execPath, [entry, "--help"], {
+      timeout: 10000, windowsHide: true, env: { ...baseEnv, FORCE_COLOR: "1" },
+    });
+    assert.match(forced.stdout, /\u001b\[/);
+    const disabled = await exec(process.execPath, [entry, "--help"], {
+      timeout: 10000, windowsHide: true, env: { ...baseEnv, FORCE_COLOR: "1", NO_COLOR: "1" },
+    });
+    assert.doesNotMatch(disabled.stdout, /\u001b\[/);
+    const zero = await exec(process.execPath, [entry, "--help"], {
+      timeout: 10000, windowsHide: true, env: { ...baseEnv, FORCE_COLOR: "0" },
+    });
+    assert.doesNotMatch(zero.stdout, /\u001b\[/);
+  });
+
   test("an API body deadline produces a safe TIMEOUT diagnostic", async () => {
     mode = "body-timeout";
     const output = [];

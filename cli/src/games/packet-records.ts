@@ -1,7 +1,6 @@
-import { randomUUID } from "node:crypto";
-import { lstat, mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, realpath } from "node:fs/promises";
 import path from "node:path";
+import { acquireFileLock, hasUsableParent, readBoundedRegularFile, resolveCacheDir, writeAtomicFile } from "../cache.js";
 import { PACKET_RULESET } from "./packet-engine.js";
 
 export interface PacketResult { score: number; moves: number; hints: number }
@@ -13,11 +12,7 @@ const MAX_BYTES = 256 * 1024;
 const corruptWarning = "本地成绩文件损坏或版本不兼容，已保留原文件；本局仍可游玩。";
 
 function recordsPath(cacheDir?: string): string {
-  const defaultRoot = process.platform === "win32"
-    ? process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local")
-    : process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache");
-  const root = cacheDir ?? (process.env.YUNA_CACHE_DIR || path.join(defaultRoot, "yuna-team"));
-  return path.join(root, "games", PACKET_RULESET, "records.json");
+  return path.join(resolveCacheDir(cacheDir), "games", PACKET_RULESET, "records.json");
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value));
@@ -32,27 +27,9 @@ export function isBetterPacketResult(candidate: PacketResult, previous?: PacketR
       || (candidate.moves === previous.moves && candidate.hints < previous.hints)));
 }
 
-/** Windows can report ENOENT even when an intermediate path is a regular file. */
-async function hasUsableParent(target: string): Promise<boolean> {
-  let parent = path.dirname(target);
-  for (;;) {
-    try {
-      const entry = await lstat(parent);
-      if (!entry.isSymbolicLink()) return entry.isDirectory();
-      return await stat(parent).then(value => value.isDirectory(), () => false);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") return false;
-      const ancestor = path.dirname(parent);
-      if (ancestor === parent) return false;
-      parent = ancestor;
-    }
-  }
-}
-
 async function readRecords(target: string): Promise<{ records: PacketRecords; warning?: string }> {
   try {
-    if ((await stat(target)).size > MAX_BYTES) return { records: new Map(), warning: corruptWarning };
-    const data: unknown = JSON.parse(await readFile(target, "utf8"));
+    const data: unknown = JSON.parse(await readBoundedRegularFile(target, MAX_BYTES));
     if (!isObject(data) || data.version !== 1 || data.ruleset !== PACKET_RULESET || !Array.isArray(data.entries) || data.entries.length > MAX_SEEDS) {
       return { records: new Map(), warning: corruptWarning };
     }
@@ -75,8 +52,12 @@ async function readRecords(target: string): Promise<{ records: PacketRecords; wa
     }
     return { records };
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT" && await hasUsableParent(target)) return { records: new Map() };
-    return { records: new Map(), warning: error instanceof SyntaxError ? corruptWarning : "本地成绩暂时无法读取，本局仍可游玩。" };
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" && await hasUsableParent(target)) return { records: new Map() };
+    return {
+      records: new Map(),
+      warning: error instanceof SyntaxError || code === "YUNA_INVALID_FILE" ? corruptWarning : "本地成绩暂时无法读取，本局仍可游玩。",
+    };
   }
 }
 
@@ -85,34 +66,18 @@ export function loadPacketRecords(cacheDir?: string): Promise<{ records: PacketR
   return readRecords(recordsPath(cacheDir));
 }
 
-async function acquireLock(lockPath: string): Promise<(() => Promise<void>) | undefined> {
-  const deadline = Date.now() + 1500;
-  while (Date.now() < deadline) {
-    try {
-      const handle = await open(lockPath, "wx", 0o600);
-      return async () => {
-        await handle.close().catch(() => {});
-        await rm(lockPath, { force: true }).catch(() => {});
-      };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      await new Promise(resolve => setTimeout(resolve, 25));
-    }
-  }
-  return undefined;
-}
-
 export type PacketSaveOutcome = { status: "saved" | "busy" | "invalid" | "unavailable"; message: string };
 
 /** Merge under a short lock, then atomically replace the file; corrupt data stays untouched. */
 export async function savePacketResultOutcome(seed: string, result: PacketResult, cacheDir?: string): Promise<PacketSaveOutcome> {
   if (!validSeed(seed) || !validResult(result)) return { status: "invalid", message: "成绩格式不正确，未写入本地文件。" };
-  const target = recordsPath(cacheDir);
-  const temporary = `${target}.${randomUUID()}.tmp`;
   let release: (() => Promise<void>) | undefined;
   try {
-    await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
-    release = await acquireLock(`${target}.lock`);
+    const requested = recordsPath(cacheDir);
+    await mkdir(path.dirname(requested), { recursive: true, mode: 0o700 });
+    const directory = await realpath(path.dirname(requested));
+    const target = path.join(directory, "records.json");
+    release = await acquireFileLock(directory, "records.json.lock");
     if (!release) return {
       status: "busy",
       message: `成绩文件被占用。若关闭所有游戏后仍无法保存，请确认没有游戏运行，再移除锁文件：${target}.lock（保留 records.json）。`,
@@ -125,13 +90,11 @@ export async function savePacketResultOutcome(seed: string, result: PacketResult
     records.delete(seed);
     records.set(seed, { best: copyResult(best), last: copyResult(result) });
     while (records.size > MAX_SEEDS) records.delete(records.keys().next().value!);
-    await writeFile(temporary, JSON.stringify({ version: 1, ruleset: PACKET_RULESET, entries: [...records] }), { mode: 0o600, flag: "wx" });
-    await rename(temporary, target);
+    await writeAtomicFile(target, JSON.stringify({ version: 1, ruleset: PACKET_RULESET, entries: [...records] }));
     return { status: "saved", message: "成绩已保存" };
   } catch {
     return { status: "unavailable", message: "无法写入本地成绩，请检查缓存目录是否可写；本局成绩仍在当前会话中保留。" };
   } finally {
-    await rm(temporary, { force: true }).catch(() => {});
     await release?.();
   }
 }

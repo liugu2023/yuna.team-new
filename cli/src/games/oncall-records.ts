@@ -1,7 +1,6 @@
-import { randomUUID } from "node:crypto";
-import { lstat, mkdir, open, readFile, realpath, rename, rm, stat } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, realpath } from "node:fs/promises";
 import path from "node:path";
+import { acquireFileLock, hasUsableParent, readBoundedRegularFile, resolveCacheDir, writeAtomicFile } from "../cache.js";
 import { ONCALL_RULESET } from "./oncall-engine.js";
 import type { OncallDifficulty, OncallResult, OncallScenarioId, OncallState } from "./oncall-types.js";
 
@@ -60,32 +59,12 @@ export function isBetterOncallResult(candidate: OncallResult, previous?: OncallR
 }
 
 function recordsPath(cacheDir?: string): string {
-  const defaultRoot = process.platform === "win32"
-    ? process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local")
-    : process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache");
-  const root = cacheDir ?? (process.env.YUNA_CACHE_DIR || path.join(defaultRoot, "yuna-team"));
-  return path.resolve(root, "games", ONCALL_RULESET, "records.json");
-}
-
-/** Windows may report ENOENT when an intermediate component is a regular file. */
-async function hasUsableParent(target: string): Promise<boolean> {
-  let parent = path.dirname(target);
-  for (;;) {
-    try { return (await stat(parent)).isDirectory(); }
-    catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") return false;
-      const ancestor = path.dirname(parent);
-      if (ancestor === parent) return false;
-      parent = ancestor;
-    }
-  }
+  return path.join(resolveCacheDir(cacheDir), "games", ONCALL_RULESET, "records.json");
 }
 
 async function readRecords(target: string): Promise<{ records: OncallRecords; warning?: string }> {
   try {
-    const entry = await lstat(target);
-    if (!entry.isFile() || entry.isSymbolicLink() || entry.size > MAX_BYTES) return { records: new Map(), warning: corruptWarning };
-    const data: unknown = JSON.parse(await readFile(target, "utf8"));
+    const data: unknown = JSON.parse(await readBoundedRegularFile(target, MAX_BYTES));
     if (!isObject(data) || data.version !== 1 || data.ruleset !== ONCALL_RULESET || !Array.isArray(data.entries) || data.entries.length > MAX_RECORDS) {
       return { records: new Map(), warning: corruptWarning };
     }
@@ -103,48 +82,18 @@ async function readRecords(target: string): Promise<{ records: OncallRecords; wa
     }
     return { records };
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT" && await hasUsableParent(target)) return { records: new Map() };
-    return { records: new Map(), warning: error instanceof SyntaxError ? corruptWarning : "本地值班成绩暂时无法读取，本局仍可游玩。" };
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" && await hasUsableParent(target)) return { records: new Map() };
+    return {
+      records: new Map(),
+      warning: error instanceof SyntaxError || code === "YUNA_INVALID_FILE" ? corruptWarning : "本地值班成绩暂时无法读取，本局仍可游玩。",
+    };
   }
 }
 
 /** Read-only, including when the user has never opened the game. */
 export function loadOncallRecords(cacheDir?: string): Promise<{ records: OncallRecords; warning?: string }> {
   return readRecords(recordsPath(cacheDir));
-}
-
-/** Only remove a named, owned sidecar in the already resolved record directory. */
-async function removeSidecar(file: string, directory: string, name: string): Promise<void> {
-  if (!path.isAbsolute(file) || path.dirname(file) !== directory || path.basename(file) !== name || name === "records.json") return;
-  await rm(file, { force: true }).catch(() => {});
-}
-
-async function acquireLock(directory: string): Promise<(() => Promise<void>) | undefined> {
-  const lockPath = path.join(directory, "records.json.lock");
-  const token = randomUUID();
-  const deadline = Date.now() + 1500;
-  while (Date.now() < deadline) {
-    try {
-      const handle = await open(lockPath, "wx", 0o600);
-      try { await handle.writeFile(token, "utf8"); }
-      catch (error) {
-        await handle.close().catch(() => {});
-        await removeSidecar(lockPath, directory, "records.json.lock");
-        throw error;
-      }
-      return async () => {
-        await handle.close().catch(() => {});
-        // Never remove an existing lock we failed to acquire, or a replaced lock.
-        if (await readFile(lockPath, "utf8").catch(() => undefined) === token) {
-          await removeSidecar(lockPath, directory, "records.json.lock");
-        }
-      };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      await new Promise(resolve => setTimeout(resolve, 25));
-    }
-  }
-  return undefined;
 }
 
 /** Merge after acquiring the lock, then replace atomically; unreadable records remain untouched. */
@@ -154,16 +103,13 @@ export async function saveOncallResultOutcome(seed: string, scenario: OncallScen
     return { status: "invalid", message: "值班尚未结束或成绩格式不正确，未写入本地文件。" };
   }
   const completed = copyResult(result);
-  let directory = "";
-  let temporary = "";
-  let ownsTemporary = false;
   let release: (() => Promise<void>) | undefined;
   try {
     const requested = recordsPath(cacheDir);
     await mkdir(path.dirname(requested), { recursive: true, mode: 0o700 });
-    directory = await realpath(path.dirname(requested));
+    const directory = await realpath(path.dirname(requested));
     const target = path.join(directory, "records.json");
-    release = await acquireLock(directory);
+    release = await acquireFileLock(directory, "records.json.lock");
     if (!release) return { status: "busy", message: `值班成绩文件被占用。若确认没有游戏运行仍无法保存，可手动移除锁文件：${target}.lock（保留 records.json）。` };
     const { records, warning } = await readRecords(target);
     if (warning) return { status: "unavailable", message: warning };
@@ -173,17 +119,11 @@ export async function saveOncallResultOutcome(seed: string, scenario: OncallScen
     records.delete(key);
     records.set(key, { best: copyResult(best), last: completed });
     while (records.size > MAX_RECORDS) records.delete(records.keys().next().value!);
-    temporary = `${target}.${randomUUID()}.tmp`;
-    const handle = await open(temporary, "wx", 0o600);
-    ownsTemporary = true;
-    try { await handle.writeFile(JSON.stringify({ version: 1, ruleset: ONCALL_RULESET, entries: [...records] }), "utf8"); }
-    finally { await handle.close(); }
-    await rename(temporary, target);
+    await writeAtomicFile(target, JSON.stringify({ version: 1, ruleset: ONCALL_RULESET, entries: [...records] }));
     return { status: "saved", message: "值班成绩已保存" };
   } catch {
     return { status: "unavailable", message: "无法保存值班成绩，请检查缓存目录是否可写；本局成绩仍保留在当前会话中。" };
   } finally {
-    if (ownsTemporary) await removeSidecar(temporary, directory, path.basename(temporary));
     await release?.();
   }
 }

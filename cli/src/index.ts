@@ -260,6 +260,63 @@ function printCommandHelp(name: string, version: string, subcommand?: string): v
   );
 }
 
+function editDistance(a: string, b: string): number {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => i);
+  for (let j = 1; j <= b.length; j++) {
+    let prev = dp[0]!;
+    dp[0] = j;
+    for (let i = 1; i <= a.length; i++) {
+      const temp = dp[i]!;
+      dp[i] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[i]!, dp[i - 1]!);
+      prev = temp;
+    }
+  }
+  return dp[a.length]!;
+}
+
+/** 根据常见别名和编辑距离为拼错的子命令给出最接近建议。 */
+export function suggestCommand(input: string): string | undefined {
+  const normalized = input.trim().toLocaleLowerCase();
+  if (!normalized || normalized.length > 24) return undefined;
+  const aliases: Record<string, string> = {
+    post: "posts",
+    article: "posts",
+    articles: "posts",
+    project: "projects",
+    lessons: "lesson",
+    course: "lesson",
+    courses: "lesson",
+    game: "play",
+    games: "play",
+    packet: "play",
+    oncall: "play",
+    check: "doctor",
+    diag: "doctor",
+    status: "doctor",
+  };
+  if (Object.hasOwn(aliases, normalized)) return aliases[normalized];
+  let best: string | undefined;
+  let bestDistance = 3;
+  for (const candidate of [...Object.keys(COMMANDS), "help"]) {
+    const distance = editDistance(normalized, candidate);
+    if (distance < bestDistance && distance <= Math.max(1, Math.floor(candidate.length / 2))) {
+      bestDistance = distance;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+function unknownCommandMessage(input: string): string {
+  const suggestion = suggestCommand(input);
+  if (suggestion === "play" && (input.toLocaleLowerCase() === "packet" || input.toLocaleLowerCase() === "oncall")) {
+    return `不认识的命令「${input}」。想玩小游戏请运行 yuna play ${input.toLocaleLowerCase()}。`;
+  }
+  return suggestion
+    ? `不认识的命令「${input}」。你是不是想输入 yuna ${suggestion}？`
+    : `不认识的命令「${input}」。用 yuna --help 查看全部命令。`;
+}
+
 function fail(error: unknown): number {
   if (error instanceof UsageError || error instanceof ApiError) {
     process.stderr.write(`${style.red("✗")} ${error.message}\n`);
@@ -301,15 +358,15 @@ export async function main(argv: string[], options: MainOptions = {}): Promise<n
       printCommandHelp(rest[0], version, rest[1]);
       return 0;
     }
-    if (name === "help" && rest[0]) return fail(new UsageError(`不认识的命令「${rest[0]}」。`));
+    if (name === "help" && rest[0]) return fail(new UsageError(unknownCommandMessage(rest[0])));
     printHelp(version, name ? process.stdout : process.stderr);
     return name ? 0 : 1;
   }
 
   const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (!command) {
-    process.stderr.write(`${style.red("✗")} 不认识的命令「${name}」。\n`);
-    printHelp(version, process.stderr);
+    process.stderr.write(`${style.red("✗")} ${unknownCommandMessage(name)}\n`);
+    if (!suggestCommand(name)) printHelp(version, process.stderr);
     return 1;
   }
   if (parsed.flags.help) {
