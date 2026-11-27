@@ -28,6 +28,7 @@ test("every state fills the safe terminal viewport without losing instructions",
   const lost = { ...initial, ttl: 0, status: "lost", message: "TTL（体力）耗尽，数据包超时。试试更短的路，或绕开拥塞链路。" };
   const states = [
     [initial, {}], [initial, { paused: true }], [initial, { help: true }],
+    [initial, { pendingRestart: "same" }], [initial, { pendingRestart: "new" }],
     [initial, { help: true, paused: true }],
     [initial, { paused: true, notice: "路线提示：下一步向右。" }],
     [{ ...initial, ttl: 1 }, {}],

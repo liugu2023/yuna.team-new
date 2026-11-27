@@ -105,6 +105,11 @@ export async function runLesson(ctx: CommandContext, now = Date.now()): Promise<
   if (status && !Object.hasOwn(STATUS_LABELS, status)) {
     throw new UsageError(`--status 只支持 ${Object.keys(STATUS_LABELS).join(" | ")}。`);
   }
+  const department = (ctx.flags.department ?? "").trim();
+  if (ctx.flags.department !== undefined && !department) {
+    throw new UsageError("-d / --department 需要填写部门名称，例如 --department 运维部。");
+  }
+  const departmentKeyword = department.toLocaleLowerCase();
 
   const record = await ctx.api.getJsonRecord<unknown>(LESSON_KEY);
   const plan = normalizePlan(record ?? {}, ctx.api.base);
@@ -122,8 +127,11 @@ export async function runLesson(ctx: CommandContext, now = Date.now()): Promise<
     terms = terms.slice(0, 1);
   }
 
+  const matchesDepartment = (lesson: LessonEntry): boolean =>
+    !departmentKeyword || lesson.department.toLocaleLowerCase().includes(departmentKeyword);
+
   let filtered = terms.map((term) => {
-    const lessons = status ? term.lessons.filter((lesson) => lesson.status === status) : term.lessons;
+    const lessons = term.lessons.filter((lesson) => (!status || lesson.status === status) && matchesDepartment(lesson));
     return { ...term, lessons: limit > 0 ? lessons.slice(0, limit) : lessons, total: lessons.length };
   });
 
@@ -131,7 +139,8 @@ export async function runLesson(ctx: CommandContext, now = Date.now()): Promise<
     // Convert the current instant to a Beijing calendar date without depending on the host timezone.
     const today = new Date(now + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const candidates = terms.flatMap(term => term.lessons.map(lesson => ({ term, lesson })))
-      .filter(({ lesson }) => lesson.status === "planned" && lesson.date >= today && lesson.timeZone === TIME_ZONE
+      .filter(({ lesson }) => lesson.status === "planned" && matchesDepartment(lesson)
+        && lesson.date >= today && lesson.timeZone === TIME_ZONE
         && (!lesson.startTime || Date.parse(`${lesson.date}T${lesson.startTime}:00+08:00`) > now))
       // A date without a start time remains a candidate that day, after its confirmed future times.
       .sort((a, b) => a.lesson.date.localeCompare(b.lesson.date)
@@ -150,13 +159,13 @@ export async function runLesson(ctx: CommandContext, now = Date.now()): Promise<
   const out = ctx.out;
   const totalLessons = plan.terms.reduce((sum, term) => sum + term.lessons.length, 0);
   out();
-  out(`  ${style.bold(style.brand(plan.title))}${style.dim(`  共 ${plan.terms.length} 个届次 / ${totalLessons} 次课`)}`);
+  out(`  ${style.bold(style.brand(plan.title))}${department ? style.dim(` · 部门含「${department}」`) : ""}${style.dim(`  共 ${plan.terms.length} 个届次 / ${totalLessons} 次课`)}`);
 
   if (ctx.flags.next) {
     out(style.dim("  下一次课按北京时间、已确定日期和待授课状态选择。"));
     if (!filtered.length) {
       out();
-      out(style.dim("  暂无已确定日期的下一次课；可用 yuna lesson --all 查看待定安排。"));
+      out(style.dim(department ? `  暂无「${department}」已确定日期的下一次课；可用 yuna lesson --all --department ${department} 查看待定安排。` : "  暂无已确定日期的下一次课；可用 yuna lesson --all 查看待定安排。"));
       return;
     }
   }
@@ -172,7 +181,7 @@ export async function runLesson(ctx: CommandContext, now = Date.now()): Promise<
     out();
     out(`  ${style.bold(term.label)}${term.subtitle ? style.dim(`  ${term.subtitle}`) : ""}${style.dim(`  共 ${term.total} 次课`)}`);
     if (!term.lessons.length) {
-      out(style.dim(status ? "  没有符合该状态的课次。" : "  这一届还没有排课。"));
+      out(style.dim(status || department ? "  没有符合筛选条件的课次。" : "  这一届还没有排课。"));
       continue;
     }
     for (const lesson of term.lessons) {

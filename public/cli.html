@@ -43,7 +43,7 @@
   <main id="content">
     <div class="cli-hero-wrap">
       <section class="shell cli-hero" aria-labelledby="cli-title">
-        <div class="cli-hero-copy">
+        <div class="cli-hero-copy reveal">
           <p class="eyebrow">YUNA / Command line</p>
           <h1 id="cli-title">把 YUNA<br />带进<span class="cli-title-accent">终端。</span></h1>
           <p class="cli-hero-lead">读一篇文章，查下一次相聚的课表。<br />或者，带一枚数据包穿过网络。</p>
@@ -58,7 +58,7 @@
             <a class="btn secondary" href="#commands">浏览命令</a>
           </div>
         </div>
-        <figure class="cli-terminal cli-hero-terminal" aria-labelledby="cli-terminal-caption">
+        <figure class="cli-terminal cli-hero-terminal theme-dark spotlight reveal" aria-labelledby="cli-terminal-caption">
           <div class="cli-terminal-bar"><span class="cli-terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>yuna — terminal</span><span class="cli-terminal-mark" aria-hidden="true">⌘</span></div>
           <div class="cli-terminal-content">
             <p class="cli-terminal-input"><span aria-hidden="true">❯</span> yuna --help</p>
@@ -72,13 +72,13 @@
               <div><dt>open</dt><dd>在浏览器继续探索</dd></div>
               <div><dt>play</dt><dd>来一局数据包冒险</dd></div>
             </dl>
-            <p class="cli-terminal-input cli-terminal-last"><span aria-hidden="true">❯</span> <span class="cli-cursor" aria-hidden="true"></span></p>
+            <p class="cli-terminal-input cli-terminal-last"><span aria-hidden="true">❯</span> <span class="fx-caret cli-cursor" aria-hidden="true"></span></p>
           </div>
           <figcaption id="cli-terminal-caption">命令概览 · 界面示意</figcaption>
         </figure>
       </section>
       <div class="shell">
-        <div class="cli-highlights" aria-label="CLI 特点">
+        <div class="cli-highlights reveal" aria-label="CLI 特点">
           <p><strong>与官网同步</strong><span>公开文章、项目与授课计划</span></p>
           <p><strong>按你的习惯使用</strong><span>终端阅读，也支持 JSON 输出</span></p>
           <p><strong>留一点好玩</strong><span>完全离线的网络主题小游戏</span></p>
@@ -87,9 +87,9 @@
     </div>
 
     <section class="shell cli-section" id="install" aria-labelledby="cli-install-title">
-      <div class="section-head"><div><p class="eyebrow">Get started</p><h2 id="cli-install-title">选一种方式，开始使用。</h2></div><a class="arrow-link" href="https://github.com/liugu2023/yuna.team-new/tree/master/cli" target="_blank" rel="noopener">完整使用文档<span class="arrow" aria-hidden="true"></span></a></div>
+      <div class="section-head reveal"><div><p class="eyebrow">Get started</p><h2 id="cli-install-title">选一种方式，开始使用。</h2></div><a class="arrow-link" href="https://github.com/liugu2023/yuna.team-new/tree/master/cli" target="_blank" rel="noopener">完整使用文档<span class="arrow" aria-hidden="true"></span></a></div>
       <div class="cli-install-grid">
-        <article class="cli-install-option">
+        <article class="cli-install-option reveal">
           <p class="cli-step">01 / npm</p>
           <h3>已经有 Node.js</h3>
           <p>需要 Node.js 18.17 或更新版本。安装一次，以后在任意目录都能使用 <code>yuna</code>。</p>
@@ -126,40 +126,62 @@
           <p class="cli-install-note">只想临时体验？页面顶部的 <code>npx</code> 命令无需全局安装。</p>
           <a class="arrow-link" href="https://www.npmjs.com/package/yuna-team" target="_blank" rel="noopener">在 npm 查看软件包<span class="arrow" aria-hidden="true"></span></a>
         </article>
-        <article class="cli-install-option">
+        <article class="cli-install-option reveal">
           <p class="cli-step">02 / Standalone</p>
           <h3>直接下载独立程序</h3>
-          <p>无需安装 Node.js。从 GitHub Releases 的 Assets 下载对应压缩包，解压后在该目录打开终端。六种下载文件与程序名称如下：</p>
-          <dl class="cli-platforms">
-            <div><dt>Windows<span>x64</span></dt><dd><span>下载 <code>yuna-windows-x64.zip</code></span><span>运行 <code>yuna-windows-x64.exe</code></span></dd></div>
-            <div><dt>Windows<span>ARM64</span></dt><dd><span>下载 <code>yuna-windows-arm64.zip</code></span><span>运行 <code>yuna-windows-arm64.exe</code></span></dd></div>
-            <div><dt>macOS<span>Intel · x64</span></dt><dd><span>下载 <code>yuna-darwin-x64.tar.gz</code></span><span>运行 <code>yuna-darwin-x64</code></span></dd></div>
-            <div><dt>macOS<span>Apple · ARM64</span></dt><dd><span>下载 <code>yuna-darwin-arm64.tar.gz</code></span><span>运行 <code>yuna-darwin-arm64</code></span></dd></div>
-            <div><dt>Linux<span>x64</span></dt><dd><span>下载 <code>yuna-linux-x64.tar.gz</code></span><span>运行 <code>yuna-linux-x64</code></span></dd></div>
-            <div><dt>Linux<span>ARM64</span></dt><dd><span>下载 <code>yuna-linux-arm64.tar.gz</code></span><span>运行 <code>yuna-linux-arm64</code></span></dd></div>
-          </dl>
-          <details class="cli-run-examples">
-            <summary>查看各平台运行命令</summary>
-            <p>先解压，再选择与你下载的程序对应的一组命令执行。</p>
-            <dl>
-              <div><dt>Windows x64 · PowerShell</dt><dd><code>.\yuna-windows-x64.exe --help</code></dd></div>
-              <div><dt>Windows ARM64 · PowerShell</dt><dd><code>.\yuna-windows-arm64.exe --help</code></dd></div>
-              <div><dt>macOS Intel · x64</dt><dd><code>chmod +x ./yuna-darwin-x64<br />./yuna-darwin-x64 --help</code></dd></div>
-              <div><dt>macOS Apple 芯片 · ARM64</dt><dd><code>chmod +x ./yuna-darwin-arm64<br />./yuna-darwin-arm64 --help</code></dd></div>
-              <div><dt>Linux x64</dt><dd><code>chmod +x ./yuna-linux-x64<br />./yuna-linux-x64 --help</code></dd></div>
-              <div><dt>Linux ARM64</dt><dd><code>chmod +x ./yuna-linux-arm64<br />./yuna-linux-arm64 --help</code></dd></div>
-            </dl>
-          </details>
-          <p class="cli-install-note">macOS 的下载文件使用 <code>darwin</code> 命名。只有 Windows 程序带 <code>.exe</code>；macOS / Linux 程序没有扩展名。若拿到的已是程序文件，可直接使用上面的运行命令。</p>
-          <p class="cli-install-note">要直接使用下方的 <code>yuna</code> 示例，请将程序重命名为 <code>yuna.exe</code>（Windows）或 <code>yuna</code>，并将所在目录加入 PATH；也可以把示例中的 <code>yuna</code> 换成解压后程序的相对路径。</p>
+          <p>无需安装 Node.js。从 GitHub Releases 的 Assets 下载对应压缩包，解压后在该目录打开终端。</p>
+          <div class="tabs cli-os-tabs" data-cli-os-tabs role="tablist" aria-label="选择操作系统" hidden>
+            <button class="tab is-active" type="button" role="tab" id="cli-os-tab-windows" aria-controls="cli-os-panel-windows" aria-selected="true" data-cli-os-tab="windows">Windows</button>
+            <button class="tab" type="button" role="tab" id="cli-os-tab-macos" aria-controls="cli-os-panel-macos" aria-selected="false" data-cli-os-tab="macos">macOS</button>
+            <button class="tab" type="button" role="tab" id="cli-os-tab-linux" aria-controls="cli-os-panel-linux" aria-selected="false" data-cli-os-tab="linux">Linux</button>
+          </div>
+          <div class="cli-os-panels" data-cli-os-panels>
+            <section class="cli-os-panel" id="cli-os-panel-windows" data-cli-os-panel="windows" role="tabpanel" aria-labelledby="cli-os-tab-windows">
+              <h4 class="cli-os-heading">Windows</h4>
+              <dl class="cli-platforms">
+                <div><dt>Windows<span>x64</span></dt><dd><span>下载 <code>yuna-windows-x64.zip</code></span><span>运行 <code>yuna-windows-x64.exe</code></span></dd></div>
+                <div><dt>Windows<span>ARM64</span></dt><dd><span>下载 <code>yuna-windows-arm64.zip</code></span><span>运行 <code>yuna-windows-arm64.exe</code></span></dd></div>
+              </dl>
+              <div class="cli-command" data-cli-command>
+                <div class="cli-command-line"><span class="cli-prompt" aria-hidden="true">$</span><code id="cli-run-windows">.\yuna-windows-x64.exe --help</code><button class="cli-copy" type="button" data-cli-copy="cli-run-windows" aria-label="复制 Windows x64 运行命令" hidden>复制</button></div>
+                <p class="cli-copy-status" data-cli-copy-status role="status" aria-live="polite"></p>
+              </div>
+              <p class="cli-command-note">ARM64 请把文件名换成 <code>yuna-windows-arm64.exe</code>，在解压目录打开 PowerShell 运行。</p>
+            </section>
+            <section class="cli-os-panel" id="cli-os-panel-macos" data-cli-os-panel="macos" role="tabpanel" aria-labelledby="cli-os-tab-macos">
+              <h4 class="cli-os-heading">macOS</h4>
+              <dl class="cli-platforms">
+                <div><dt>macOS<span>Apple · ARM64</span></dt><dd><span>下载 <code>yuna-darwin-arm64.tar.gz</code></span><span>运行 <code>yuna-darwin-arm64</code></span></dd></div>
+                <div><dt>macOS<span>Intel · x64</span></dt><dd><span>下载 <code>yuna-darwin-x64.tar.gz</code></span><span>运行 <code>yuna-darwin-x64</code></span></dd></div>
+              </dl>
+              <div class="cli-command" data-cli-command>
+                <div class="cli-command-line"><span class="cli-prompt" aria-hidden="true">$</span><code id="cli-run-macos">chmod +x ./yuna-darwin-arm64 &amp;&amp; ./yuna-darwin-arm64 --help</code><button class="cli-copy" type="button" data-cli-copy="cli-run-macos" aria-label="复制 macOS Apple 芯片运行命令" hidden>复制</button></div>
+                <p class="cli-copy-status" data-cli-copy-status role="status" aria-live="polite"></p>
+              </div>
+              <p class="cli-command-note">macOS 文件以 <code>darwin</code> 命名、无扩展名；Intel 机型请换成 <code>yuna-darwin-x64</code>。</p>
+            </section>
+            <section class="cli-os-panel" id="cli-os-panel-linux" data-cli-os-panel="linux" role="tabpanel" aria-labelledby="cli-os-tab-linux">
+              <h4 class="cli-os-heading">Linux</h4>
+              <dl class="cli-platforms">
+                <div><dt>Linux<span>x64</span></dt><dd><span>下载 <code>yuna-linux-x64.tar.gz</code></span><span>运行 <code>yuna-linux-x64</code></span></dd></div>
+                <div><dt>Linux<span>ARM64</span></dt><dd><span>下载 <code>yuna-linux-arm64.tar.gz</code></span><span>运行 <code>yuna-linux-arm64</code></span></dd></div>
+              </dl>
+              <div class="cli-command" data-cli-command>
+                <div class="cli-command-line"><span class="cli-prompt" aria-hidden="true">$</span><code id="cli-run-linux">chmod +x ./yuna-linux-x64 &amp;&amp; ./yuna-linux-x64 --help</code><button class="cli-copy" type="button" data-cli-copy="cli-run-linux" aria-label="复制 Linux x64 运行命令" hidden>复制</button></div>
+                <p class="cli-copy-status" data-cli-copy-status role="status" aria-live="polite"></p>
+              </div>
+              <p class="cli-command-note">Linux 程序无扩展名；ARM64 机型请换成 <code>yuna-linux-arm64</code>。</p>
+            </section>
+          </div>
+          <p class="cli-install-note">要直接使用下方的 <code>yuna</code> 示例，可将程序重命名为 <code>yuna.exe</code>（Windows）或 <code>yuna</code> 并加入 PATH；也可以把示例中的 <code>yuna</code> 换成解压后程序的相对路径。</p>
           <a class="btn secondary" href="https://github.com/liugu2023/yuna.team-new/releases" target="_blank" rel="noopener">打开 GitHub Releases<span class="arrow" aria-hidden="true"></span></a>
         </article>
       </div>
     </section>
 
     <section class="shell cli-section" id="commands" aria-labelledby="cli-commands-title">
-      <div class="section-head"><div><p class="eyebrow">Everyday commands</p><h2 id="cli-commands-title">常用命令，熟悉的 YUNA。</h2></div><p class="cli-section-aside">安装后即可使用。<br /><code>yuna &lt;命令&gt; --help</code> 查看详细用法。</p></div>
-      <div class="cli-command-table-wrap" tabindex="0" role="region" aria-label="常用命令速查，可横向滚动">
+      <div class="section-head reveal"><div><p class="eyebrow">Everyday commands</p><h2 id="cli-commands-title">常用命令，熟悉的 YUNA。</h2></div><p class="cli-section-aside">安装后即可使用。<br /><code>yuna &lt;命令&gt; --help</code> 查看详细用法。</p></div>
+      <div class="cli-command-table-wrap reveal" tabindex="0" role="region" aria-label="常用命令速查，可横向滚动">
         <table class="cli-command-table">
           <thead><tr><th scope="col">想做什么</th><th scope="col">试试这条命令</th><th scope="col">使用提示</th></tr></thead>
           <tbody>
@@ -178,7 +200,7 @@
 
     <section class="shell cli-section" id="play" aria-labelledby="cli-play-title">
       <div class="cli-play-layout">
-        <div class="cli-play-copy">
+        <div class="cli-play-copy reveal">
           <p class="eyebrow">A little side quest</p>
           <h2 id="cli-play-title">这一次，<br />你就是数据包。</h2>
           <p class="cli-play-lead">用方向键或 WASD 移动，经过两个路由，再把自己送到服务器。</p>
@@ -190,7 +212,7 @@
           </div>
           <p class="cli-command-note">安装后完全离线游玩，成绩保存在你的电脑上。</p>
         </div>
-        <figure class="cli-terminal cli-game-terminal" aria-labelledby="cli-game-caption">
+        <figure class="cli-terminal cli-game-terminal theme-dark spotlight reveal" aria-labelledby="cli-game-caption">
           <div class="cli-terminal-bar"><span class="cli-terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>packet / 数据包冒险</span></div>
           <div class="cli-game-content">
             <p class="cli-game-heading">送达之前，每一步都算数。</p>

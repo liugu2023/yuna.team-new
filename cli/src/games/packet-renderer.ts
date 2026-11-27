@@ -11,6 +11,7 @@ export interface PacketView {
   paused?: boolean;
   help?: boolean;
   color?: boolean;
+  pendingRestart?: "same" | "new";
   notice?: string;
   hints?: number;
   best?: PacketRecord;
@@ -51,17 +52,21 @@ export function renderPacketFrame(game: GameState, columns = 80, rows = 24, view
   const remaining = game.routers.filter(({ x, y }) => !game.visitedRouters.includes(`${x},${y}`)).length;
   const complete = remaining === 0;
   const lowTtl = playing && game.ttl / Math.max(1, game.maxTtl) <= 0.25;
+  const confirming = playing && !view.help && Boolean(view.pendingRestart);
+  const confirmKey = view.pendingRestart === "same" ? "R" : "N";
+  const confirmAction = view.pendingRestart === "same" ? "重开本图" : "换新地图";
   const status = view.help ? compact ? "规则" : "玩法说明"
     : reviewing ? "投递复盘"
     : game.status === "won" ? `投递成功${newRecord ? " · 新纪录" : ""}`
     : game.status === "lost" ? "投递失败"
+    : confirming ? "确认重置"
     : view.paused ? "已暂停" : "正在传输";
-  const statusColor = view.help || (playing && view.paused) ? attention
+  const statusColor = view.help || (playing && (view.paused || confirming)) ? attention
     : game.status === "won" ? green : game.status === "lost" ? red : accent;
   const title = `${accent(width < 79 ? "数据包冒险" : "PACKET RUN  数据包冒险")} · ${statusColor(status)}  ${dim(`地图种子（复现用）：${game.seed}`)}`;
   const ttlRemaining = Math.max(0, game.ttl);
   const shortTtl = (lowTtl ? red : accent)(`${ttlRemaining}${lowTtl ? "!" : ""}`);
-  const compactStatus = statusColor(view.paused && playing ? "暂停" : playing ? "传输" : newRecord ? "新纪录" : game.status === "won" ? "成功" : "失败");
+  const compactStatus = statusColor(confirming ? "确认" : view.paused && playing ? "暂停" : playing ? "传输" : newRecord ? "新纪录" : game.status === "won" ? "成功" : "失败");
   const resources = compact
     ? `${compactStatus} TTL（体力）余${shortTtl} 重传（护盾）余${game.retries}次`
     : `TTL（体力）剩余${shortTtl} 初始${game.maxTtl}；重传（护盾）剩余${game.retries}次`;
@@ -165,6 +170,20 @@ export function renderPacketFrame(game: GameState, columns = 80, rows = 24, view
       resultNote,
       `${label("Enter / R")} 原图重玩 · ${label("N")} 新地图 · ${label("H / ?")} 规则`,
       `${label("V")} 复盘 · ${label("Q / Esc")} 退出`,
+    ];
+  } else if (confirming) {
+    footer = compact ? [
+      attention(`已有进度，再按 ${confirmKey} ${confirmAction}。`),
+      dim("确认期间不会移动，也不会扣体力。"),
+      `${label(confirmKey)} 确认${confirmAction} · ${label("Esc")} 取消`,
+      `${label("H/?")} 规则 · ${label("Q")} 退出`,
+    ] : [
+      attention(`> 本局已走 ${game.moves} 步，再按 ${confirmKey} 确认${confirmAction}。`),
+      dim("确认期间不会移动，也不会消耗 TTL（体力）。"),
+      `${accent("[]")}你 · ${accent("R")}路由(打卡点) · ${green("r")}已打卡 · ${green("G")}/${accent("G?")}服务器(终点)`,
+      `${red("~~拥塞扣3体力")} · ${red("!!丢包扣1护盾")} · ${green("++补1护盾")} · ${green("**缓存加50分")}`,
+      `${label(confirmKey)} 确认${confirmAction} · ${label("Esc")} 取消返回游戏`,
+      `${label("H / ?")} 规则 · ${label("Q")} 退出`,
     ];
   } else if (compact) {
     footer = [

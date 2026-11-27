@@ -25,6 +25,7 @@ export interface CliFlags {
   network?: string;
   status?: string;
   term?: string;
+  department?: string;
   proxy?: string;
   seed?: string;
   scenario?: string;
@@ -53,6 +54,7 @@ const OPTIONS = {
   network: { type: "string" },
   status: { type: "string" },
   term: { type: "string" },
+  department: { type: "string", short: "d" },
   proxy: { type: "string" },
   seed: { type: "string" },
   scenario: { type: "string" },
@@ -64,7 +66,7 @@ const GLOBAL_OPTIONS = ["help", "version", "json", "base", "proxy"];
 const COMMAND_OPTIONS: Record<string, string[]> = {
   join: ["with"], posts: ["limit", "tag", "kind", "all"],
   read: ["web", "slug", "tag", "kind"], projects: ["network", "status", "tag"],
-  lesson: ["term", "all", "limit", "status", "next"], open: [], play: ["seed"], doctor: [],
+  lesson: ["term", "department", "all", "limit", "status", "next"], open: [], play: ["seed"], doctor: [],
 };
 
 export function parseCli(argv: string[]): ParsedCli {
@@ -92,7 +94,7 @@ export function parseCli(argv: string[]): ParsedCli {
         if (required && count === 0) throw new UsageError(`请提供${command === "read" ? "文章编号或 slug" : command === "play" ? "小游戏名称，例如 yuna play packet" : "要打开的页面或地址"}。用 yuna ${command} --help 查看用法。`);
         if (command === "posts" && values.all && values.limit !== undefined) throw new UsageError("posts 的 --all 和 -n / --limit 不能同时使用。");
         if (command === "lesson" && values.next && (values.all || values.limit !== undefined || values.status !== undefined)) {
-          throw new UsageError("lesson 的 --next 不能与 --all、-n / --limit 或 --status 同时使用；可用 --term 限定届次。");
+          throw new UsageError("lesson 的 --next 不能与 --all、-n / --limit 或 --status 同时使用；可用 --term 或 --department 限定范围。");
         }
       }
     }
@@ -114,6 +116,7 @@ export function parseCli(argv: string[]): ParsedCli {
         network: values.network,
         status: values.status,
         term: values.term,
+        department: values.department,
         proxy: values.proxy,
         seed: values.seed,
         scenario: values.scenario,

@@ -22,8 +22,10 @@ function context(api, flags = {}, positionals = []) {
 test("search and upcoming flags have an unambiguous command scope", () => {
   assert.deepEqual(parseCli(["posts", "Docker Compose", "--tag", "运维"]).positionals, ["posts", "Docker Compose"]);
   assert.equal(parseCli(["lesson", "--next", "--term", "2026"]).flags.next, true);
+  assert.equal(parseCli(["lesson", "--next", "--department", "运维"]).flags.department, "运维");
+  assert.equal(parseCli(["lesson", "-d", "开发部"]).flags.department, "开发部");
   assert.doesNotThrow(() => parseCli(["doctor", "--json", "--proxy", "http://localhost:7890"]));
-  for (const args of [["posts", "one", "two"], ["posts", "--next"], ["doctor", "extra"], ["doctor", "--all"],
+  for (const args of [["posts", "one", "two"], ["posts", "--next"], ["posts", "-d", "运维"], ["doctor", "extra"], ["doctor", "--all"],
     ["lesson", "--next", "--all"], ["lesson", "--next", "-n", "1"], ["lesson", "--next", "--status", "planned"]]) {
     assert.throws(() => parseCli(args), /多余|不支持|不能/);
   }
@@ -135,6 +137,28 @@ test("next lesson keeps today's unspecified time, prefers confirmed future times
   const text = lessonContext([], { next: true, json: false });
   await runLesson(text, NOW);
   assert.match(text.output.join("\n"), /暂无已确定日期的下一次课/);
+});
+
+test("lesson --department filters both regular schedules and --next across terms", async () => {
+  const terms = [
+    { label: "第10届", order: 10, lessons: [
+      lesson("开发课", "2026-10-03", "11:00", { department: "开发部" }),
+      lesson("运维课", "2026-10-03", "19:00", { department: "运维部" }),
+      lesson("安全课", "2026-10-04", "19:00", { department: "网络安全部" }),
+    ] },
+    { label: "第9届", order: 1, lessons: [
+      lesson("旧运维课", "2026-10-03", "14:00", { department: "运维部" }),
+    ] },
+  ];
+  const opsList = await lessonResult(terms, { department: "运维" });
+  assert.deepEqual(opsList.terms[0].lessons.map(item => item.topic), ["运维课"]);
+  assert.equal(opsList.terms[0].total, 1);
+  const opsNext = await lessonResult(terms, { next: true, department: "运维部" });
+  assert.equal(opsNext.terms[0].label, "第9届");
+  assert.equal(opsNext.terms[0].lessons[0].topic, "旧运维课");
+  const missingNext = await lessonResult(terms, { next: true, department: "组宣部" });
+  assert.deepEqual(missingNext.terms, []);
+  await assert.rejects(runLesson(lessonContext(terms, { department: "   " }), NOW), /--department/);
 });
 
 describe("doctor public API diagnostics", () => {

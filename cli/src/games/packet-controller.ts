@@ -10,6 +10,7 @@ export interface PacketControllerState {
   help: boolean;
   review: boolean;
   hints: number;
+  pendingRestart?: "same" | "new";
   notice?: string;
   easterEgg?: string;
   best?: PacketResult;
@@ -39,6 +40,7 @@ export function createPacketController(options: PacketControllerOptions) {
   let review = false;
   let hints = 0;
   let hintedAt: string | undefined;
+  let pendingRestart: "same" | "new" | undefined;
   let notice: string | undefined;
   const records: PacketRecords = new Map([...(options.records ?? [])].map(([seed, record]) => [seed, {
     best: record.best && { ...record.best }, last: record.last && { ...record.last },
@@ -54,6 +56,7 @@ export function createPacketController(options: PacketControllerOptions) {
     review = false;
     hints = 0;
     hintedAt = undefined;
+    pendingRestart = undefined;
     notice = undefined;
     last = records.get(seed)?.last;
     previousBest = records.get(seed)?.best;
@@ -75,7 +78,7 @@ export function createPacketController(options: PacketControllerOptions) {
   return {
     getState(): PacketControllerState {
       const best = records.get(game.seed)?.best;
-      return { game, paused, help, review, hints, notice, easterEgg: getPacketEasterEgg(game), best: best && { ...best }, last: last && { ...last }, previousBest: previousBest && { ...previousBest } };
+      return { game, paused, help, review, hints, pendingRestart, notice, easterEgg: getPacketEasterEgg(game), best: best && { ...best }, last: last && { ...last }, previousBest: previousBest && { ...previousBest } };
     },
 
     onKey(key: TerminalKey, fits = true): "exit" | void {
@@ -85,15 +88,34 @@ export function createPacketController(options: PacketControllerOptions) {
       if (name === "escape") {
         if (help) help = false;
         else if (review) review = false;
+        else if (pendingRestart) { pendingRestart = undefined; notice = undefined; }
         else if (paused) paused = false;
         else return "exit";
         return;
       }
-      if (name === "r") { restart(game.seed); return; }
-      if (name === "n") { restart(nextSeed()); return; }
-      if (name === "return" && game.status !== "playing") { restart(game.seed); return; }
-      if (name === "h" || key.sequence === "?") { help = !help; return; }
+      if (name === "h" || key.sequence === "?") {
+        help = !help;
+        pendingRestart = undefined;
+        return;
+      }
       if (name === "v" && game.status !== "playing" && !help) { review = !review; return; }
+      const restartKey = name === "r" ? "same" : name === "n" ? "new" : undefined;
+      if (pendingRestart) {
+        if (!fits) return;
+        if (restartKey === pendingRestart) restart(pendingRestart === "same" ? game.seed : nextSeed());
+        else if (restartKey) pendingRestart = restartKey;
+        return;
+      }
+      if (restartKey) {
+        if (game.status === "playing" && game.moves > 0) {
+          if (!fits || help) return;
+          pendingRestart = restartKey;
+        } else {
+          restart(restartKey === "same" ? game.seed : nextSeed());
+        }
+        return;
+      }
+      if (name === "return" && game.status !== "playing") { restart(game.seed); return; }
       if (game.status !== "playing") return;
       if (name === "p" || name === "space") {
         if (help) { help = false; paused = false; }

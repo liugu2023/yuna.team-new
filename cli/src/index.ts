@@ -68,15 +68,15 @@ const COMMANDS: Record<string, CommandDefinition> = {
   },
   lesson: {
     summary: "授课计划",
-    usage: "yuna lesson [--term 关键词] [--all] [-n 数量] [--status planned|completed|cancelled] [--next]",
+    usage: "yuna lesson [--term 关键词] [-d|--department 部门] [--all] [-n 数量] [--status planned|completed|cancelled] [--next]",
     details: [
       "默认显示后台排序的最新届次与全部课次，时间按北京时间展示；缺时间时明确标注待定。",
-      "--term 匹配届次名称或说明；--all 展示全部届次；-n / --limit 限制每届显示课次数。",
+      "--term 匹配届次名称或说明；-d / --department 按部门包含匹配；--all 展示全部届次；-n / --limit 限制每届显示课次数。",
       "--status：planned 待授课、completed 已完成、cancelled 已取消。",
-      "--next 跨届次找下一节待授课课程，可用 --term 限定届次；不能与 --all、-n 或 --status 同用。",
+      "--next 跨届次找下一节待授课课程，可用 --term 或 --department 限定范围；不能与 --all、-n 或 --status 同用。",
       "下一节课排除无日期和已开始的课；今天时间待定的课仍会显示，并注明时间待定。",
     ],
-    examples: ["yuna lesson --next", "yuna lesson --term 2026", "yuna lesson --all --status completed"],
+    examples: ["yuna lesson --next", "yuna lesson --next --department 运维", "yuna lesson --term 2026", "yuna lesson --all --status completed"],
     run: runLesson,
   },
   open: {
@@ -100,9 +100,9 @@ const COMMANDS: Record<string, CommandDefinition> = {
   },
   play: {
     summary: "离线小游戏：数据包冒险 / 机房值班",
-    usage: "yuna play <packet|oncall> [--seed 名字] [--daily] [--json]",
+    usage: "yuna play <packet|oncall> [--seed 名字] [--scenario welcome|live|archive] [--difficulty normal|hard] [--daily] [--json]",
     offline: true,
-    examples: ["yuna play packet", "yuna play packet --seed yuna", "yuna play oncall --seed yuna", "yuna play oncall --daily", "yuna play oncall --json"],
+    examples: ["yuna play packet", "yuna play packet --seed yuna", "yuna play oncall --seed yuna", "yuna play oncall --daily", "yuna play packet --help"],
     run: runPlay,
   },
 };
@@ -180,54 +180,81 @@ function printHelp(version: string, stream: NodeJS.WriteStream = process.stdout)
   stream.write(lines.join("\n") + "\n");
 }
 
-function printCommandHelp(name: string, version: string): void {
+const PACKET_HELP_LINES = [
+  `  ${style.bold("packet · 数据包冒险")}`,
+  "  你是数据包 []。先经过两个 R 路由（打卡点），再到 G 服务器（终点）。",
+  "  TTL（体力）每步减 1，遇到 ~~ 链路拥塞时减 3；停着思考和撞墙不扣。",
+  "  !! 丢包会消耗 1 次重传机会（护盾），没有机会时再遇到丢包就输了。",
+  "  ++ 补充重传机会，** 是加分的缓存奖励。两个路由先去哪个都行。",
+  "  方向键 / WASD 移动；不知道往哪走就按 T 看提示。",
+  "  P / 空格暂停；H / ? 帮助；R 重开；N 新地图（已有步数时同键确认）；Q 退出。",
+  "  Esc 关闭弹窗、取消确认或退出；结束后 Enter 重玩，V 查看传输复盘。",
+  "  --seed <名字>  指定地图；名字相同，地图就相同。不指定时随机生成。",
+  "  --json         只输出初始地图数据，不进入游戏。",
+  "  自动保存同一地图的最好成绩和上次通关成绩，结束后比较分数和步数。",
+  "  看提示不扣分，但会记录次数；站着不动反复查看只算一次。",
+  "  每次启动默认随机地图；--seed yuna 可玩固定练习图。R 重玩当前图，N 换图。",
+  "  默认铺满终端，缩放窗口会调整地图和布局；至少需要 42 列 × 18 行。",
+];
+
+const ONCALL_HELP_LINES = [
+  `  ${style.bold("oncall · 今晚别宕机（运维部试玩版）")}`,
+  "  撑过活动上线的 10 回合；每回合 2 次操作，Enter 结算，停着思考不扣资源。",
+  "  1 扩容、2 清盘、3 散热、4 修复、5 备份、6 限流；界面显示成本和结算预测。",
+  "  ↑↓ 选择、Space 执行；Z 撤销本轮操作；V 逐轮复盘，箭头翻页；H / ? 规则。",
+  "  R 重玩同一局，N 新局（已有进度时同键确认）；Q / Esc 退出。至少 64 列 × 24 行。",
+  "  --scenario welcome|live|archive：招新、直播、资料归档，默认 welcome。",
+  "  --difficulty normal|hard：标准或挑战，默认 normal；两项选项只用于 oncall。",
+  "  --daily：按北京时间生成当天固定局名（daily-YYYY-MM-DD），仅 oncall 可用；与 --seed 二选一。",
+  "  --seed yuna 是固定练习局；--json 查看初始状态，不读取或写入成绩。",
+  "  完成的胜负结果按场景、难度和种子保存本地最佳与上次成绩；提前退出不保存。",
+];
+
+function printCommandHelp(name: string, version: string, subcommand?: string): void {
   const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   if (!command) {
     printHelp(version);
     return;
   }
+  const playGame = name === "play" && (subcommand === "packet" || subcommand === "oncall") ? subcommand : undefined;
+  const headerName = playGame ? `play ${playGame}` : name;
+  const headerSummary = playGame === "packet" ? "数据包冒险（离线小游戏）"
+    : playGame === "oncall" ? "今晚别宕机（运维部试玩版）" : command.summary;
+  const usage = playGame === "packet" ? "yuna play packet [--seed 名字] [--json]"
+    : playGame === "oncall" ? "yuna play oncall [--seed 名字 | --daily] [--scenario welcome|live|archive] [--difficulty normal|hard] [--json]"
+    : command.usage;
+  const playBody = playGame === "packet"
+    ? [...PACKET_HELP_LINES, "  完全离线，不请求网络，也不操作真实服务器。", "", `  ${style.dim("可用通用参数：--json、-h/--help、-v/--version；不接受 --base 或 --proxy。")}`]
+    : playGame === "oncall"
+    ? [...ONCALL_HELP_LINES, "  完全离线，不请求网络，也不操作真实服务器。", "", `  ${style.dim("可用通用参数：--json、-h/--help、-v/--version；不接受 --base 或 --proxy。")}`]
+    : [
+        ...PACKET_HELP_LINES,
+        "",
+        ...ONCALL_HELP_LINES,
+        "  两款游戏都完全离线，不请求网络，也不操作真实服务器。",
+        "",
+        `  ${style.dim("可用 yuna play packet --help 或 yuna play oncall --help 单独查看说明。")}`,
+        `  ${style.dim("可用通用参数：--json、-h/--help、-v/--version；不接受 --base 或 --proxy。")}`,
+      ];
+  const examples = playGame === "packet"
+    ? ["yuna play packet", "yuna play packet --seed yuna", "yuna play packet --seed yuna --json"]
+    : playGame === "oncall"
+    ? ["yuna play oncall --seed yuna", "yuna play oncall --daily", "yuna play oncall --scenario live --difficulty hard --json"]
+    : (command.examples ?? []);
+
   process.stdout.write(
     [
       "",
-      `  ${style.bold(style.brand(name))} ${style.dim(`· ${command.summary}`)}`,
+      `  ${style.bold(style.brand(headerName))} ${style.dim(`· ${headerSummary}`)}`,
       "",
-      `  ${style.bold("用法")}   ${command.usage}`,
+      `  ${style.bold("用法")}   ${usage}`,
       "",
       ...(command.details ?? []).flatMap((line) => wrapText(line, terminalWidth(), "  ")),
       ...(command.details?.length ? [""] : []),
-      ...(name === "play" ? [
-        `  ${style.bold("packet · 数据包冒险")}`,
-        "  你是数据包 []。先经过两个 R 路由（打卡点），再到 G 服务器（终点）。",
-        "  TTL（体力）每步减 1，遇到 ~~ 链路拥塞时减 3；停着思考和撞墙不扣。",
-        "  !! 丢包会消耗 1 次重传机会（护盾），没有机会时再遇到丢包就输了。",
-        "  ++ 补充重传机会，** 是加分的缓存奖励。两个路由先去哪个都行。",
-        "  方向键 / WASD 移动；不知道往哪走就按 T 看提示。",
-        "  P / 空格暂停；H / ? 帮助；R 重开；N 新地图；Q 退出。",
-        "  Esc 返回游戏或退出；结束后 Enter 重玩，V 查看传输复盘。",
-        "  --seed <名字>  指定地图；名字相同，地图就相同。不指定时随机生成。",
-        "  --json         只输出初始地图数据，不进入游戏。",
-        "  自动保存同一地图的最好成绩和上次通关成绩，结束后比较分数和步数。",
-        "  看提示不扣分，但会记录次数；站着不动反复查看只算一次。",
-        "  每次启动默认随机地图；--seed yuna 可玩固定练习图。R 重玩当前图，N 换图。",
-        "  默认铺满终端，缩放窗口会调整地图和布局；至少需要 42 列 × 18 行。",
-        "",
-        `  ${style.bold("oncall · 今晚别宕机（运维部试玩版）")}`,
-        "  撑过活动上线的 10 回合；每回合 2 次操作，Enter 结算，停着思考不扣资源。",
-        "  1 扩容、2 清盘、3 散热、4 修复、5 备份、6 限流；界面显示成本和结算预测。",
-        "  ↑↓ 选择、Space 执行；Z 撤销本轮操作；V 逐轮复盘，箭头翻页；H / ? 规则。",
-        "  R 重玩同一局，N 新局（已有进度时同键确认）；Q / Esc 退出。至少 64 列 × 24 行。",
-        "  --scenario welcome|live|archive：招新、直播、资料归档，默认 welcome。",
-        "  --difficulty normal|hard：标准或挑战，默认 normal；两项选项只用于 oncall。",
-        "  --daily：按北京时间生成当天固定局名（daily-YYYY-MM-DD），仅 oncall 可用；与 --seed 二选一。",
-        "  --seed yuna 是固定练习局；--json 查看初始状态，不读取或写入成绩。",
-        "  完成的胜负结果按场景、难度和种子保存本地最佳与上次成绩；提前退出不保存。",
-        "  两款游戏都完全离线，不请求网络，也不操作真实服务器。",
-        "",
-        `  ${style.dim("可用通用参数：--json、-h/--help、-v/--version；不接受 --base 或 --proxy。")}`,
-      ] : [`  ${style.dim("全局参数同样可用：--json、--base、--proxy、-h/--help、-v/--version")}`]),
+      ...(name === "play" ? playBody : [`  ${style.dim("全局参数同样可用：--json、--base、--proxy、-h/--help、-v/--version")}`]),
       "",
       `  ${style.bold("示例")}`,
-      ...(command.examples ?? []).map((example) => `    ${style.dim("$")} ${example}`),
+      ...examples.map((example) => `    ${style.dim("$")} ${example}`),
       "",
     ].join("\n") + "\n",
   );
@@ -271,7 +298,7 @@ export async function main(argv: string[], options: MainOptions = {}): Promise<n
   }
   if (!name || name === "help") {
     if (name === "help" && rest[0] && Object.hasOwn(COMMANDS, rest[0])) {
-      printCommandHelp(rest[0], version);
+      printCommandHelp(rest[0], version, rest[1]);
       return 0;
     }
     if (name === "help" && rest[0]) return fail(new UsageError(`不认识的命令「${rest[0]}」。`));
@@ -286,7 +313,7 @@ export async function main(argv: string[], options: MainOptions = {}): Promise<n
     return 1;
   }
   if (parsed.flags.help) {
-    printCommandHelp(name, version);
+    printCommandHelp(name, version, rest[0]);
     return 0;
   }
 

@@ -1,6 +1,7 @@
 // 诊断复用普通命令的 API 与代理；只报告安全的分类，不输出响应正文或原始异常。
 import { ApiError } from "../api.js";
 import type { CommandContext } from "../context.js";
+import { keyValueRows, style } from "../ui.js";
 
 export interface DoctorOptions {
   version?: string;
@@ -56,12 +57,20 @@ export async function runDoctor(ctx: CommandContext, options: DoctorOptions = {}
   if (ctx.flags.json) {
     ctx.out(JSON.stringify(report, null, 2));
   } else {
-    ctx.out(`yuna ${report.version} · 环境诊断`);
-    ctx.out(`Node.js ${report.runtime.node}：${runtimeOk ? "满足" : "不满足"}最低版本 ${report.runtime.minimum}`);
-    ctx.out(`站点：${report.site}`);
-    ctx.out(`网络：${proxy ? "显式代理（不显示代理地址或凭据）" : "直连"}；不读取系统 HTTP_PROXY / HTTPS_PROXY 环境变量`);
-    ctx.out(`公开 API：${report.publicApi.ok ? "通过" : "失败"} · ${report.publicApi.message}`);
-    ctx.out(report.ok ? "诊断通过。" : "诊断未通过。完成上述检查后可重新运行 yuna doctor。");
+    const badge = (ok: boolean, label: string): string => ok ? `${style.green("✓")} ${label}` : `${style.red("✗")} ${label}`;
+    ctx.out();
+    ctx.out(`  ${style.bold(style.brand("环境诊断"))} ${style.dim(`· yuna v${report.version}`)}`);
+    ctx.out();
+    for (const row of keyValueRows([
+      ["Node.js", badge(runtimeOk, `${report.runtime.node}（${runtimeOk ? "满足" : "不满足"}最低版本 ${report.runtime.minimum}）`)],
+      ["站点", report.site],
+      ["网络", `${proxy ? "显式代理（不显示代理地址或凭据）" : "直连"}；不读取系统 HTTP_PROXY / HTTPS_PROXY 环境变量`],
+      ["公开 API", badge(report.publicApi.ok, `${report.publicApi.ok ? "通过" : "失败"} · ${report.publicApi.message}`)],
+    ], "  ")) {
+      ctx.out(row);
+    }
+    ctx.out();
+    ctx.out(`  ${report.ok ? style.green("✓ 诊断通过。") : style.red("✗ 诊断未通过。完成上述检查后可重新运行 yuna doctor。")}`);
   }
   return report.ok ? 0 : 1;
 }

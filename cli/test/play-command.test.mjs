@@ -50,7 +50,7 @@ test("play accepts its offline flags and rejects unrelated options", () => {
 });
 
 test("help and JSON snapshots neither fetch nor initialize the supplied proxy", async () => {
-  for (const args of [["play", "--help"], ["play", "packet", "--json"], ["play", "oncall", "--json"], ["play", "oncall", "--daily", "--json"]]) {
+  for (const args of [["play", "--help"], ["play", "packet", "--help"], ["play", "oncall", "--help"], ["play", "packet", "--json"], ["play", "oncall", "--json"], ["play", "oncall", "--daily", "--json"]]) {
     const script = `
       import assert from "node:assert/strict";
       import { createRequire } from "node:module";
@@ -131,7 +131,7 @@ test("unknown games and invalid seeds fail with usage guidance", async () => {
 test("help and JSON do not create local game records", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "yuna-packet-json-"));
   try {
-    for (const args of [["play", "--help"], ["play", "packet", "--json"], ["play", "oncall", "--json"], ["play", "oncall", "--daily", "--json"]]) {
+    for (const args of [["play", "--help"], ["play", "packet", "--help"], ["play", "oncall", "--help"], ["play", "packet", "--json"], ["play", "oncall", "--json"], ["play", "oncall", "--daily", "--json"]]) {
       await exec(process.execPath, [entry, ...args], {
         env: { ...offlineEnv, YUNA_CACHE_DIR: directory }, windowsHide: true, timeout: 10000,
       });
@@ -186,6 +186,23 @@ test("oncall exposes a deterministic offline shift and explains the interactive 
   assert.equal(ordinary.code, 1);
   assert.equal(ordinary.stdout, "");
   assert.match(ordinary.stderr, /真实交互终端.*play oncall.*--json/);
+});
+
+test("play subcommand help shows only the requested game", async () => {
+  const packetHelp = await cli(["play", "packet", "--help"]);
+  assert.equal(packetHelp.code, 0, packetHelp.stderr);
+  assert.match(packetHelp.stdout, /play packet/);
+  assert.match(packetHelp.stdout, /数据包冒险/);
+  assert.doesNotMatch(packetHelp.stdout, /今晚别宕机/);
+  const oncallHelp = await cli(["play", "oncall", "--help"]);
+  assert.equal(oncallHelp.code, 0, oncallHelp.stderr);
+  assert.match(oncallHelp.stdout, /play oncall/);
+  assert.match(oncallHelp.stdout, /--scenario/);
+  assert.doesNotMatch(oncallHelp.stdout, /数据包冒险/);
+  const viaHelp = await cli(["help", "play", "oncall"]);
+  assert.equal(viaHelp.code, 0, viaHelp.stderr);
+  assert.match(viaHelp.stdout, /今晚别宕机/);
+  assert.doesNotMatch(viaHelp.stdout, /数据包冒险/);
 });
 
 test("interactive oncall saves completed shifts, compares prior results and leaves early exits unrecorded", async () => {

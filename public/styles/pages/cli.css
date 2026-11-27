@@ -17,15 +17,14 @@
 .page-cli .cli-prompt { flex: none; color: var(--c-brand); font-family: var(--font-mono); font-weight: 600; }
 .page-cli .cli-copy { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 64px; min-height: 36px; padding: var(--space-1) var(--space-3); border: 1px solid var(--c-line); border-radius: var(--r-xs); color: var(--c-brand-strong); background: var(--c-brand-soft); font-size: var(--fs-xs); font-weight: 600; transition: border-color var(--motion), background-color var(--motion); }
 @media (hover: hover) {
-  .page-cli .cli-copy:hover { border-color: var(--c-brand); background: var(--blue-100); }
+  .page-cli .cli-copy:not(:disabled):hover { border-color: var(--c-brand); background: var(--blue-100); }
 }
 .page-cli .cli-copy[aria-busy="true"] { cursor: wait; opacity: .7; }
 .page-cli .cli-copy-status { margin: 0; color: var(--c-brand-strong); font-size: var(--fs-xs); }
 .page-cli .cli-copy-status:not(:empty) { padding-top: var(--space-2); }
 .page-cli .cli-command-note { margin-top: var(--space-2); color: var(--c-text-3); font-size: var(--fs-xs); }
-.page-cli .cli-terminal { min-width: 0; margin: 0; overflow: hidden; border: 1px solid var(--c-line-strong); border-radius: var(--r-lg); background: var(--c-surface); color: var(--c-text); box-shadow: var(--shadow-md); }
-.page-cli .cli-hero-terminal { transform: rotate(1deg); }
-.page-cli .cli-terminal-bar { display: flex; align-items: center; gap: var(--space-4); min-height: 48px; padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--c-line); background: var(--blue-50); color: var(--c-text-3); font-family: var(--font-mono); font-size: var(--fs-xs); }
+.page-cli .cli-terminal { min-width: 0; margin: 0; overflow: hidden; border: 1px solid var(--c-line-strong); border-radius: var(--r-lg); background: var(--c-bg); color: var(--c-text); box-shadow: var(--shadow-lg); }
+.page-cli .cli-terminal-bar { display: flex; align-items: center; gap: var(--space-4); min-height: 48px; padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--c-line); background: var(--c-surface-2); color: var(--c-text-3); font-family: var(--font-mono); font-size: var(--fs-xs); }
 .page-cli .cli-terminal-dots { display: flex; gap: 6px; }
 .page-cli .cli-terminal-dots i { width: 7px; height: 7px; border: 1px solid var(--c-text-3); border-radius: var(--r-pill); }
 .page-cli .cli-terminal-dots i:first-child { background: var(--c-text-3); }
@@ -40,8 +39,8 @@
 .page-cli .cli-terminal-commands dt { color: var(--c-brand); }
 .page-cli .cli-terminal-commands dd { margin: 0; color: var(--c-text-2); }
 .page-cli .cli-terminal-last { margin-top: var(--space-5); }
-.page-cli .cli-cursor { display: inline-block; width: 8px; height: 16px; vertical-align: -.15em; background: var(--c-brand); }
-.page-cli .cli-terminal figcaption { padding: var(--space-3) var(--space-5); border-top: 1px solid var(--c-line); background: var(--blue-50); color: var(--c-text-3); font-size: var(--fs-xs); }
+.page-cli .cli-cursor { width: 8px; height: 15px; vertical-align: -.15em; color: var(--c-brand); }
+.page-cli .cli-terminal figcaption { padding: var(--space-3) var(--space-5); border-top: 1px solid var(--c-line); background: var(--c-surface-2); color: var(--c-text-3); font-size: var(--fs-xs); }
 .page-cli .cli-highlights { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--c-line-strong); border-bottom: 1px solid var(--c-line-strong); }
 .page-cli .cli-highlights p { display: grid; gap: var(--space-1); padding: var(--space-5) 0; }
 .page-cli .cli-highlights p + p { margin-left: var(--space-5); padding-left: var(--space-5); border-left: 1px solid var(--c-line-strong); }
@@ -65,10 +64,17 @@
 .page-cli .cli-install-steps li > p { margin-block: var(--space-2) var(--space-3); color: var(--c-text-3); font-size: var(--fs-sm); }
 .page-cli .cli-install-steps .cli-command { width: 100%; min-width: 0; }
 .page-cli .cli-install-help { width: 100%; padding-block: var(--space-3); border-block: 1px solid var(--c-line); font-size: var(--fs-sm); }
-.page-cli .cli-install-help summary { color: var(--c-brand-strong); font-weight: 600; cursor: pointer; }
+.page-cli .cli-install-help summary { display: flex; align-items: center; color: var(--c-brand-strong); font-weight: 600; cursor: pointer; }
 .page-cli .cli-install-help p { margin-top: var(--space-3); color: var(--c-text-2); }
 .page-cli .cli-install-help code { overflow-wrap: anywhere; }
 .page-cli .cli-install-note code, .page-cli .cli-faq-list code { overflow-wrap: anywhere; }
+.page-cli .cli-os-tabs { margin-top: var(--space-1); }
+.page-cli .cli-os-panels { display: grid; gap: var(--space-5); width: 100%; min-width: 0; }
+.page-cli .cli-os-panel { display: grid; gap: var(--space-4); min-width: 0; }
+.page-cli .cli-os-panel + .cli-os-panel { padding-top: var(--space-4); border-top: 1px solid var(--c-line); }
+.page-cli .cli-os-heading { font-size: var(--fs-sm); font-weight: 600; color: var(--c-text); }
+.page-cli .cli-os-panels.is-tabbed .cli-os-heading { display: none; }
+.page-cli .cli-os-panels.is-tabbed .cli-os-panel + .cli-os-panel { padding-top: 0; border-top: 0; }
 .page-cli .cli-platforms { display: grid; gap: var(--space-3); width: 100%; margin: 0; font-size: var(--fs-sm); }
 .page-cli .cli-platforms > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--space-3); }
 .page-cli .cli-platforms > div + div { padding-top: var(--space-3); border-top: 1px solid var(--c-line); }
@@ -76,13 +82,6 @@
 .page-cli .cli-platforms dt span { display: block; color: var(--c-text-3); font-size: var(--fs-xs); font-weight: 400; }
 .page-cli .cli-platforms dd { display: grid; gap: var(--space-1); min-width: 0; margin: 0; color: var(--c-text-2); font-size: var(--fs-xs); }
 .page-cli .cli-platforms code { overflow-wrap: anywhere; }
-.page-cli .cli-run-examples { width: 100%; padding-block: var(--space-3); border-block: 1px solid var(--c-line); font-size: var(--fs-sm); }
-.page-cli .cli-run-examples summary { color: var(--c-brand-strong); font-weight: 600; cursor: pointer; }
-.page-cli .cli-run-examples > p { margin-top: var(--space-3); color: var(--c-text-2); }
-.page-cli .cli-run-examples dl { display: grid; gap: var(--space-4); margin: var(--space-4) 0 0; }
-.page-cli .cli-run-examples dt { margin-bottom: var(--space-1); color: var(--c-text-2); font-size: var(--fs-xs); }
-.page-cli .cli-run-examples dd { margin: 0; }
-.page-cli .cli-run-examples code { display: block; padding: var(--space-3); border: 1px solid var(--c-line); border-radius: var(--r-xs); background: var(--c-surface); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .page-cli .cli-section-aside { color: var(--c-text-3); font-size: var(--fs-sm); }
 .page-cli .cli-command-table-wrap { overflow-x: auto; border-top: 1px solid var(--c-line-strong); }
 .page-cli .cli-command-table { width: 100%; text-align: left; font-size: var(--fs-sm); }
@@ -111,7 +110,7 @@
 .page-cli .cli-game-legend dt { width: 2ch; color: var(--c-brand); font-family: var(--font-mono); }
 .page-cli .cli-game-legend dd { margin: 0; color: var(--c-text-2); }
 .page-cli .cli-game-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--c-line); color: var(--c-text-3); font-size: var(--fs-xs); }
-.page-cli .cli-game-controls kbd { color: var(--c-text-2); }
+.page-cli .cli-game-controls kbd { border-color: var(--c-border-strong); background: var(--c-surface-2); color: var(--c-text); }
 .page-cli .cli-faq-section { display: grid; grid-template-columns: .7fr 1.3fr; gap: var(--space-8); }
 .page-cli .cli-faq-heading h2 { margin-bottom: var(--space-5); font-size: clamp(28px, 3vw, 36px); line-height: 1.35; }
 .page-cli .cli-faq-list { border-top: 1px solid var(--c-line-strong); }
@@ -126,24 +125,28 @@
 .page-cli .cli-resource-links { display: grid; gap: var(--space-3); flex: 0 0 220px; }
 .page-cli .cli-resource-links a { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding-block: var(--space-2); font-size: var(--fs-sm); }
 
+@media (pointer: coarse) {
+  .page-cli .cli-copy,
+  .page-cli .cli-os-tabs .tab,
+  .page-cli .cli-install-help summary,
+  .page-cli .cli-resource-links a { min-height: 40px; }
+}
+
 @media (max-width: 1024px) {
-  .page-cli .cli-hero, .page-cli .cli-play-layout { gap: var(--space-6); }
-  .page-cli .cli-terminal-content, .page-cli .cli-game-content { padding: var(--space-5); }
-  .page-cli .cli-hero-lead { font-size: var(--fs-lg); }
-  .page-cli .cli-install-option { padding: var(--space-5); }
-  .page-cli .cli-faq-section { gap: var(--space-6); }
   .page-cli .cli-hero-wrap { padding-top: calc(var(--header-space) + var(--space-7)); }
   .page-cli .cli-hero { grid-template-columns: 1fr; gap: var(--space-7); padding-bottom: var(--space-7); }
   .page-cli .cli-hero-copy { max-width: 560px; }
   .page-cli .cli-hero h1 { font-size: clamp(48px, 9vw, 68px); }
-  .page-cli .cli-hero-terminal { width: 100%; max-width: 560px; justify-self: end; transform: none; }
-  .page-cli .cli-terminal-content { padding: var(--space-6); }
+  .page-cli .cli-hero-lead { font-size: var(--fs-lg); }
+  .page-cli .cli-hero-terminal { width: 100%; max-width: 560px; }
+  .page-cli .cli-install-grid { grid-template-columns: 1fr; }
+  .page-cli .cli-install-option { padding: var(--space-5); }
   .page-cli .cli-play-layout { grid-template-columns: 1fr; gap: var(--space-6); }
   .page-cli .cli-game-terminal { width: 100%; max-width: 560px; }
+  .page-cli .cli-game-content { padding: var(--space-5); }
   .page-cli .cli-game-map { font-size: clamp(12px, 3.3vw, 18px); }
-  .page-cli .cli-faq-section { grid-template-columns: 1fr; }
+  .page-cli .cli-faq-section { grid-template-columns: 1fr; gap: var(--space-6); }
   .page-cli .cli-faq-heading h2 br { display: none; }
-  .page-cli .cli-install-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
   .page-cli .cli-hero h1 { letter-spacing: -.045em; }

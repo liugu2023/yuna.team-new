@@ -54,6 +54,9 @@ test("hints count only new playable positions and reset on replay", () => {
   press(controller, "t");
   assert.equal(controller.getState().hints, 2);
   press(controller, "r");
+  assert.equal(controller.getState().pendingRestart, "same");
+  assert.equal(controller.getState().hints, 2);
+  press(controller, "r");
   assert.equal(controller.getState().hints, 0);
   press(controller, "t");
   assert.equal(controller.getState().hints, 1);
@@ -196,6 +199,8 @@ test("B gives a local server echo without moving, spending resources or counting
   press(controller, solveGame(echoed.game)[0]);
   assert.equal(controller.getState().notice, undefined);
   press(controller, "b");
+  press(controller, "r");
+  assert.equal(controller.getState().pendingRestart, "same");
   press(controller, "r");
   assert.equal(controller.getState().notice, undefined);
   assert.equal(controller.getState().easterEgg, undefined);
@@ -380,4 +385,32 @@ test("failed and abandoned attempts never replace the last successful result or 
   assert.deepEqual(controller.getState().last, previous);
   assert.equal(press(controller, "q"), "exit");
   assert.equal(saves, 0);
+});
+
+test("restart and new-map require confirmation once the packet has moved", () => {
+  const controller = createPacketController({ seed: "yuna", nextSeed: () => "next-map" });
+  const direction = solveGame(controller.getState().game)[0];
+  press(controller, direction);
+  const moved = controller.getState().game;
+  assert.equal(moved.moves, 1);
+  press(controller, "r");
+  assert.equal(controller.getState().pendingRestart, "same");
+  assert.strictEqual(controller.getState().game, moved);
+  // Movement keys are ignored while awaiting confirmation.
+  press(controller, direction);
+  assert.strictEqual(controller.getState().game, moved);
+  // Switching to N changes the pending intent without resetting immediately.
+  press(controller, "n");
+  assert.equal(controller.getState().pendingRestart, "new");
+  assert.strictEqual(controller.getState().game, moved);
+  // Esc cancels confirmation without exiting.
+  assert.equal(press(controller, "escape"), undefined);
+  assert.equal(controller.getState().pendingRestart, undefined);
+  assert.strictEqual(controller.getState().game, moved);
+  // Pressing N twice switches to a new map.
+  press(controller, "n");
+  press(controller, "n");
+  assert.equal(controller.getState().game.seed, "next-map");
+  assert.equal(controller.getState().game.moves, 0);
+  assert.equal(controller.getState().pendingRestart, undefined);
 });
