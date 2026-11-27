@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { YunaApi } from "../dist/api.js";
-import { parseCli } from "../dist/args.js";
+import { COMMAND_SPECS, parseCli } from "../dist/args.js";
 import { selectPosts } from "../dist/post-list.js";
 import { runPosts } from "../dist/commands/posts.js";
 import { runRead } from "../dist/commands/read.js";
@@ -20,6 +20,7 @@ function context(api, flags = {}, positionals = []) {
 }
 
 test("search and upcoming flags have an unambiguous command scope", () => {
+  assert.ok(COMMAND_SPECS.play.offline);
   assert.deepEqual(parseCli(["posts", "Docker Compose", "--tag", "运维"]).positionals, ["posts", "Docker Compose"]);
   assert.equal(parseCli(["lesson", "--next", "--term", "2026"]).flags.next, true);
   assert.equal(parseCli(["lesson", "--next", "--department", "运维"]).flags.department, "运维");

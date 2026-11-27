@@ -1,6 +1,6 @@
 // yuna CLI 入口：命令表、帮助、统一错误处理。
 import { ApiError, YunaApi } from "./api.js";
-import { parseCli, UsageError } from "./args.js";
+import { COMMAND_SPECS, parseCli, UsageError, type CommandName } from "./args.js";
 import { runDoctor } from "./commands/doctor.js";
 import { runJoin } from "./commands/join.js";
 import { runLesson } from "./commands/lesson.js";
@@ -22,11 +22,10 @@ interface CommandDefinition {
   usage: string;
   details?: string[];
   examples?: string[];
-  offline?: boolean;
   run: (ctx: CommandContext) => Promise<void | number>;
 }
 
-const COMMANDS: Record<string, CommandDefinition> = {
+const COMMANDS: Record<CommandName, CommandDefinition> = {
   join: {
     summary: "招新与加入信息", usage: "yuna join [--with curiosity]", run: runJoin,
     details: ["自动读取当前招新状态；结束后展示收官情况、公开课与咨询入口。", "--with curiosity 是一句终端里的问候，不会提交报名或更改线上数据。"],
@@ -51,6 +50,7 @@ const COMMANDS: Record<string, CommandDefinition> = {
       "显式 --tag / --kind 会查询当前筛选结果中的编号，不使用或覆盖上次列表快照。",
       "纯数字 slug 加 --slug；按 slug 阅读时不能同时传入 --tag / --kind。",
       "--web 用浏览器打开；--web --json 只输出地址。--json 保留文章信息与完整 Markdown 原文。",
+      "长文章可搭配分页器阅读：FORCE_COLOR=1 yuna read 1 | less -R。",
     ],
     examples: ["yuna read 1", "yuna read 2026 --slug", "yuna read 1 --web --json"],
   },
@@ -101,7 +101,6 @@ const COMMANDS: Record<string, CommandDefinition> = {
   play: {
     summary: "离线小游戏：数据包冒险 / 机房值班",
     usage: "yuna play <packet|oncall> [--seed 名字] [--scenario welcome|live|archive] [--difficulty normal|hard] [--daily] [--json]",
-    offline: true,
     examples: ["yuna play packet", "yuna play packet --seed yuna", "yuna play oncall --seed yuna", "yuna play oncall --daily", "yuna play packet --help"],
     run: runPlay,
   },
@@ -211,7 +210,7 @@ const ONCALL_HELP_LINES = [
 ];
 
 function printCommandHelp(name: string, version: string, subcommand?: string): void {
-  const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
+  const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name as CommandName] : undefined;
   if (!command) {
     printHelp(version);
     return;
@@ -363,7 +362,7 @@ export async function main(argv: string[], options: MainOptions = {}): Promise<n
     return name ? 0 : 1;
   }
 
-  const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
+  const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name as CommandName] : undefined;
   if (!command) {
     process.stderr.write(`${style.red("✗")} ${unknownCommandMessage(name)}\n`);
     if (!suggestCommand(name)) printHelp(version, process.stderr);
@@ -374,10 +373,12 @@ export async function main(argv: string[], options: MainOptions = {}): Promise<n
     return 0;
   }
 
+  const spec = COMMAND_SPECS[name as CommandName];
+  const offline = "offline" in spec && spec.offline;
   try {
     const ctx: CommandContext = {
       // 离线命令不读取站点环境变量；仅保留共用上下文的类型兼容。
-      api: new YunaApi({ base: command.offline ? "https://example.invalid" : parsed.flags.base }),
+      api: new YunaApi({ base: offline ? "https://example.invalid" : parsed.flags.base }),
       flags: parsed.flags,
       positionals: rest,
       width: terminalWidth(),
@@ -392,12 +393,12 @@ export async function main(argv: string[], options: MainOptions = {}): Promise<n
       try { await configureProxy(proxy); } catch (error) { initializationError = error; }
       return await runDoctor(ctx, { version, proxy: proxy !== undefined, initializationError });
     }
-    if (!command.offline) await configureProxy(proxy);
+    if (!offline) await configureProxy(proxy);
 
     const result = await command.run(ctx);
     if (typeof result === "number") return result;
     // 终端会话收到 Ctrl+C / 信号时保留其退出码，避免启动器覆盖为成功。
-    return command.offline && typeof process.exitCode === "number" ? process.exitCode : 0;
+    return offline && typeof process.exitCode === "number" ? process.exitCode : 0;
   } catch (error) {
     if (name === "doctor") {
       const message = "无法初始化诊断，请检查 --base 站点地址与 CLI 安装。";
@@ -407,6 +408,6 @@ export async function main(argv: string[], options: MainOptions = {}): Promise<n
     }
     return fail(error);
   } finally {
-    if (!command.offline) await shutdownProxy();
+    if (!offline) await shutdownProxy();
   }
 }

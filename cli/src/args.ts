@@ -62,12 +62,49 @@ const OPTIONS = {
   daily: { type: "boolean" },
 } as const;
 
-const GLOBAL_OPTIONS = ["help", "version", "json", "base", "proxy"];
-const COMMAND_OPTIONS: Record<string, string[]> = {
-  join: ["with"], posts: ["limit", "tag", "kind", "all"],
-  read: ["web", "slug", "tag", "kind"], projects: ["network", "status", "tag"],
-  lesson: ["term", "department", "all", "limit", "status", "next"], open: [], play: ["seed"], doctor: [],
-};
+export type CommandOptionName = keyof typeof OPTIONS;
+
+export interface CommandSpec {
+  options: readonly CommandOptionName[];
+  subcommandOptions?: Readonly<Record<string, readonly CommandOptionName[]>>;
+  offline?: boolean;
+  minPositionals: number;
+  maxPositionals: number;
+  missingPositionalHint?: string;
+}
+
+const GLOBAL_OPTIONS: readonly CommandOptionName[] = ["help", "version", "json", "base", "proxy"];
+const OFFLINE_GLOBAL_OPTIONS: readonly CommandOptionName[] = ["help", "version", "json"];
+
+/** 单一命令参数规格表：解析校验与主入口命令表共用，避免增删选项时两边漂移。 */
+export const COMMAND_SPECS = {
+  join: { options: ["with"], minPositionals: 0, maxPositionals: 0 },
+  posts: { options: ["limit", "tag", "kind", "all"], minPositionals: 0, maxPositionals: 1 },
+  read: {
+    options: ["web", "slug", "tag", "kind"],
+    minPositionals: 1,
+    maxPositionals: 1,
+    missingPositionalHint: "文章编号或 slug",
+  },
+  projects: { options: ["network", "status", "tag"], minPositionals: 0, maxPositionals: 1 },
+  lesson: { options: ["term", "department", "all", "limit", "status", "next"], minPositionals: 0, maxPositionals: 0 },
+  open: { options: [], minPositionals: 1, maxPositionals: 1, missingPositionalHint: "要打开的页面或地址" },
+  doctor: { options: [], minPositionals: 0, maxPositionals: 0 },
+  play: {
+    options: ["seed"],
+    subcommandOptions: { oncall: ["scenario", "difficulty", "daily"] },
+    offline: true,
+    minPositionals: 1,
+    maxPositionals: 1,
+    missingPositionalHint: "小游戏名称，例如 yuna play packet",
+  },
+} as const satisfies Record<string, CommandSpec>;
+
+export type CommandName = keyof typeof COMMAND_SPECS;
+
+function getCommandSpec(name: string): CommandSpec | undefined {
+  return Object.hasOwn(COMMAND_SPECS, name) ? COMMAND_SPECS[name as CommandName] : undefined;
+}
 
 export function parseCli(argv: string[]): ParsedCli {
   try {
@@ -79,19 +116,21 @@ export function parseCli(argv: string[]): ParsedCli {
       tokens: true,
     });
     const command = positionals[0] ?? "";
-    if (Object.hasOwn(COMMAND_OPTIONS, command)) {
-      const globalOptions = command === "play" ? ["help", "version", "json"] : GLOBAL_OPTIONS;
-      const gameOptions = command === "play" && positionals[1] === "oncall" ? ["scenario", "difficulty", "daily"] : [];
-      const allowed = new Set([...globalOptions, ...COMMAND_OPTIONS[command]!, ...gameOptions]);
+    const spec = getCommandSpec(command);
+    if (spec) {
+      const globalOptions = spec.offline ? OFFLINE_GLOBAL_OPTIONS : GLOBAL_OPTIONS;
+      const subcommand = positionals[1] ?? "";
+      const subOptions = spec.subcommandOptions && Object.hasOwn(spec.subcommandOptions, subcommand)
+        ? spec.subcommandOptions[subcommand]!
+        : [];
+      const allowed = new Set<string>([...globalOptions, ...spec.options, ...subOptions]);
       for (const token of tokens) {
         if (token.kind === "option" && !allowed.has(token.name)) throw new UsageError(`${command} 不支持 --${token.name}。用 yuna ${command} --help 查看用法。`);
       }
       if (!values.help && !values.version) {
         const count = positionals.length - 1;
-        const required = command === "read" || command === "open" || command === "play";
-        const maximum = required || command === "projects" || command === "posts" ? 1 : 0;
-        if (count > maximum) throw new UsageError(`${command} 收到了多余的位置参数；包含空格的关键词或地址请加引号。`);
-        if (required && count === 0) throw new UsageError(`请提供${command === "read" ? "文章编号或 slug" : command === "play" ? "小游戏名称，例如 yuna play packet" : "要打开的页面或地址"}。用 yuna ${command} --help 查看用法。`);
+        if (count > spec.maxPositionals) throw new UsageError(`${command} 收到了多余的位置参数；包含空格的关键词或地址请加引号。`);
+        if (count < spec.minPositionals) throw new UsageError(`请提供${spec.missingPositionalHint ?? "必需参数"}。用 yuna ${command} --help 查看用法。`);
         if (command === "posts" && values.all && values.limit !== undefined) throw new UsageError("posts 的 --all 和 -n / --limit 不能同时使用。");
         if (command === "lesson" && values.next && (values.all || values.limit !== undefined || values.status !== undefined)) {
           throw new UsageError("lesson 的 --next 不能与 --all、-n / --limit 或 --status 同时使用；可用 --term 或 --department 限定范围。");

@@ -5,8 +5,13 @@
 const FORCE_COLOR = Boolean(process.env.FORCE_COLOR && process.env.FORCE_COLOR !== "0");
 const COLOR_ENABLED = !process.env.NO_COLOR && process.env.FORCE_COLOR !== "0"
   && (FORCE_COLOR || (Boolean(process.stdout.isTTY) && process.env.TERM !== "dumb"));
+// 支持 256/真彩时，品牌蓝使用接近 #0a6fb1 且在深浅底都有足够对比度的天蓝色（ANSI 256 色 39）；
+// 普通 16 色终端使用青色（36）替代深蓝（34），避免在 PowerShell/深色主题下难以辨认。
+const EXTENDED_COLOR = /^(?:truecolor|24bit)$/i.test(process.env.COLORTERM ?? "")
+  || /(?:256color|kitty|alacritty|wezterm|ghostty)/i.test(process.env.TERM ?? "")
+  || Boolean(process.env.WT_SESSION);
 
-const wrap = (code: number) => (text: string): string =>
+const wrap = (code: string | number) => (text: string): string =>
   COLOR_ENABLED ? `\u001b[${code}m${text}\u001b[0m` : text;
 
 export const style = {
@@ -17,7 +22,7 @@ export const style = {
   red: wrap(31),
   green: wrap(32),
   yellow: wrap(33),
-  brand: wrap(34),
+  brand: wrap(EXTENDED_COLOR ? "38;5;39" : 36),
   magenta: wrap(35),
   cyan: wrap(36),
   gray: wrap(90),

@@ -138,10 +138,16 @@ describe("discovery command entry", () => {
   test("FORCE_COLOR enables ANSI colors in piped output while NO_COLOR still disables them", async () => {
     const baseEnv = { ...process.env };
     delete baseEnv.NO_COLOR;
+    delete baseEnv.COLORTERM;
+    delete baseEnv.WT_SESSION;
     const forced = await exec(process.execPath, [entry, "--help"], {
-      timeout: 10000, windowsHide: true, env: { ...baseEnv, FORCE_COLOR: "1" },
+      timeout: 10000, windowsHide: true, env: { ...baseEnv, TERM: "xterm", FORCE_COLOR: "1" },
     });
-    assert.match(forced.stdout, /\u001b\[/);
+    assert.match(forced.stdout, /\u001b\[36m/);
+    const extended = await exec(process.execPath, [entry, "--help"], {
+      timeout: 10000, windowsHide: true, env: { ...baseEnv, TERM: "xterm-256color", FORCE_COLOR: "1" },
+    });
+    assert.match(extended.stdout, /\u001b\[38;5;39m/);
     const disabled = await exec(process.execPath, [entry, "--help"], {
       timeout: 10000, windowsHide: true, env: { ...baseEnv, FORCE_COLOR: "1", NO_COLOR: "1" },
     });
