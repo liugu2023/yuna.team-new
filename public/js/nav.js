@@ -81,7 +81,7 @@ function userNavHtml(nav, me) {
 
 function guestNavHtml(nav) {
   const label = nav.dataset.loginLabel || "成员登录";
-  const href = nav.dataset.loginHref || (label === "后台入口" ? "/admin-login.html" : loginHref());
+  const href = nav.dataset.loginHref || (label === "成员登录" || label === "后台入口" ? "/admin-login.html" : loginHref());
   return `<a class="nav-link nav-login" href="${href}">${escapeHtml(label)}</a>`;
 }
 

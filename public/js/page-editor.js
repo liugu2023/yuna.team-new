@@ -10,7 +10,7 @@ function openStaticPageEditor(pageState, onSaved) {
   const message = modal.querySelector("[data-page-editor-message]");
 
   if (heading) heading.textContent = pageState.editorTitle || "编辑页面";
-  if (helper) helper.textContent = pageState.editorHelper || "保存后写入 D1 数据库。";
+  if (helper) helper.textContent = pageState.editorHelper || "保存后立即生效。";
   titleInput.value = pageState.title || firstHeading(pageState.markdown) || "";
   markdownInput.value = pageState.markdown || "";
   message.textContent = "";
@@ -119,7 +119,7 @@ function ensureStaticPageEditorModal() {
       <div class="modal-head">
         <div>
           <h2 data-page-editor-heading>编辑页面</h2>
-          <p class="meta" data-page-editor-helper>保存后写入 D1 数据库。</p>
+          <p class="meta" data-page-editor-helper>保存后立即生效。</p>
         </div>
         <button type="button" class="icon-button is-close" data-page-editor-close aria-label="关闭编辑器">×</button>
       </div>

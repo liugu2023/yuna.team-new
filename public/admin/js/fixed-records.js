@@ -170,7 +170,7 @@ async function saveFixedRecord(key, title, items, messageEl) {
         content: JSON.stringify(items),
       }),
     });
-    messageEl.textContent = "已保存，并写入增量备份。";
+    messageEl.textContent = "已保存，系统已自动留存备份。";
     return true;
   } catch (error) {
     messageEl.textContent = `保存失败：${adminErrorText(error)}`;

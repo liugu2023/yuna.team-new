@@ -22,7 +22,7 @@ const NETWORK_LABELS: Record<ProjectEntry["network"], string> = {
 
 /** 与 public/js/projects.js 详情弹窗里的访问范围说明保持一致（内网/待确认才需要解释）。 */
 const ACCESS_NOTES: Partial<Record<ProjectEntry["network"], string>> = {
-  internal: "内网项目：需连接燕山大学校园网才能访问的项目。",
+  internal: "内网项目：需连接燕山大学校园网访问。",
   unspecified: "访问范围尚未标注，请参考项目说明或联系维护团队。",
 };
 
@@ -136,7 +136,7 @@ export async function runProjects(ctx: CommandContext): Promise<void> {
   projects.forEach((project, position) => {
     out();
     out(`  ${style.bold(project.title)}  ${networkBadge(project.network)} ${statusBadge(project.status)}`);
-    const meta = joinParts([project.category, project.owner || "参与团队待补充"]);
+    const meta = joinParts([project.category, project.owner || "YUNA 协会"]);
     if (meta) out(`    ${style.dim(meta)}`);
     if (project.summary) for (const line of wrapText(project.summary, ctx.width, "    ")) out(line);
     if (project.tags.length) out(`    ${style.dim("标签")}  ${project.tags.join(" · ")}`);

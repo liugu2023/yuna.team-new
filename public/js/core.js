@@ -12,7 +12,7 @@ async function fetchJson(url, options) {
   if (!response.ok) {
     throw httpError(data.error || readableHttpError(text) || `请求失败：${response.status}`, response.status);
   }
-  if (!isJson) throw httpError(`接口返回了非 JSON 响应：${response.status}`, response.status);
+  if (!isJson) throw httpError(`服务返回了异常内容（${response.status}），请稍后重试。`, response.status);
   return data;
 }
 

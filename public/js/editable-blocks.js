@@ -467,7 +467,7 @@ function ensureEditableBlockModal() {
       <div class="modal-head">
         <div>
           <h2 data-block-editor-heading>编辑文案</h2>
-          <p class="meta">保存后写入 D1 数据库，并保留增量备份。</p>
+          <p class="meta">保存后立即生效，系统会自动留存修改记录。</p>
         </div>
         <button type="button" class="icon-button is-close" data-block-editor-close aria-label="关闭编辑器">×</button>
       </div>

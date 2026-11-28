@@ -105,11 +105,11 @@ async function syncMarkdownBackup() {
 }
 
 async function loadUsage() {
-  fields.usageMessage.textContent = "正在检测 D1 与 R2 用量...";
+  fields.usageMessage.textContent = "正在检测数据库与存储用量...";
   try {
     const data = await window.blog.fetchJson("/api/admin/usage");
     renderUsage(data);
-    fields.usageMessage.textContent = `检测完成：${window.blog.formatDate(data.checkedAt)}${data.bucket.truncated ? "。R2 对象较多，本次只统计了前 100000 个对象。" : ""}`;
+    fields.usageMessage.textContent = `检测完成：${window.blog.formatDate(data.checkedAt)}${data.bucket.truncated ? "。存储文件较多，本次只统计了前 100000 个文件。" : ""}`;
   } catch (error) {
     fields.usageMessage.textContent = error.message;
   }
@@ -119,7 +119,7 @@ function renderUsage(data) {
   const database = data.database || {};
   const bucket = data.bucket || {};
   const dbSize = database.sqliteHuman || database.estimatedContentHuman || "0 B";
-  const dbLabel = database.sqliteHuman ? "D1 已用空间" : "D1 内容估算";
+  const dbLabel = database.sqliteHuman ? "数据库已用空间" : "数据库内容估算";
   const tableRows = Array.isArray(database.tables)
     ? database.tables.reduce((sum, table) => sum + Number(table.rows || 0), 0)
     : 0;
@@ -129,22 +129,22 @@ function renderUsage(data) {
   fields.usageSummary.innerHTML = `
     <div class="usage-kpis">
       <div><strong>${window.blog.escapeHtml(dbSize)}</strong><span>${dbLabel}</span></div>
-      <div><strong>${tableRows.toLocaleString("zh-CN")}</strong><span>D1 总记录</span></div>
-      <div><strong>${window.blog.escapeHtml(bucket.human || "0 B")}</strong><span>R2 已用空间</span></div>
-      <div><strong>${Number(bucket.objects || 0).toLocaleString("zh-CN")}</strong><span>R2 对象</span></div>
+      <div><strong>${tableRows.toLocaleString("zh-CN")}</strong><span>数据库总记录</span></div>
+      <div><strong>${window.blog.escapeHtml(bucket.human || "0 B")}</strong><span>媒体已用空间</span></div>
+      <div><strong>${Number(bucket.objects || 0).toLocaleString("zh-CN")}</strong><span>媒体文件数</span></div>
     </div>
     <div class="usage-detail">
       <div>
-        <h4>D1 表</h4>
+        <h4>数据表</h4>
         ${tableList.map((table) => `
           <p><span>${window.blog.escapeHtml(table.label || table.name)}</span><strong>${Number(table.rows || 0).toLocaleString("zh-CN")} 条 · ${formatAdminBytes(table.estimatedBytes)}</strong></p>
         `).join("") || '<p><span>暂无数据</span><strong>0 条</strong></p>'}
       </div>
       <div>
-        <h4>R2 前缀</h4>
+        <h4>存储目录</h4>
         ${prefixList.map((item) => `
           <p><span>${window.blog.escapeHtml(item.prefix)}</span><strong>${Number(item.objects || 0).toLocaleString("zh-CN")} 个 · ${formatAdminBytes(item.bytes)}</strong></p>
-        `).join("") || '<p><span>暂无对象</span><strong>0 B</strong></p>'}
+        `).join("") || '<p><span>暂无文件</span><strong>0 B</strong></p>'}
       </div>
     </div>
     <p class="meta">${window.blog.escapeHtml(database.note || "")}</p>
@@ -166,7 +166,7 @@ function formatAdminBytes(value) {
 }
 
 async function scanOrphans() {
-  fields.orphanMessage.textContent = "正在检测 R2 引用情况...";
+  fields.orphanMessage.textContent = "正在检测闲置媒体文件...";
   try {
     const data = await window.blog.fetchJson("/api/admin/media-orphans");
     renderOrphans(data);
@@ -177,16 +177,16 @@ async function scanOrphans() {
 }
 
 async function deleteOrphans() {
-  const ok = confirm("将重新检测并删除未被数据库引用的 media/ 文件，以及旧的 db/posts/*.md 残留。db-snapshots/ 和未知前缀不会删除。确定继续吗？");
+  const ok = confirm("将重新检测并删除未被站内内容引用的闲置媒体文件，以及旧版文章 Markdown 残留。备份快照和其他目录的文件不会被删除，确定继续吗？");
   if (!ok) return;
 
-  fields.orphanMessage.textContent = "正在检测并删除可清理对象...";
+  fields.orphanMessage.textContent = "正在检测并清理闲置文件...";
   try {
     const data = await window.blog.fetchJson("/api/admin/media-orphans?confirm=delete", {
       method: "POST",
     });
     renderOrphans(data);
-    fields.orphanMessage.textContent = `已删除 ${Number(data.deletedCount || 0).toLocaleString("zh-CN")} 个对象，释放约 ${window.blog.escapeHtml(data.summary?.reclaimableHuman || "0 B")}。`;
+    fields.orphanMessage.textContent = `已清理 ${Number(data.deletedCount || 0).toLocaleString("zh-CN")} 个文件，释放约 ${window.blog.escapeHtml(data.summary?.reclaimableHuman || "0 B")}。`;
     await loadUsage();
   } catch (error) {
     fields.orphanMessage.textContent = error.message;
@@ -202,25 +202,25 @@ function renderOrphans(data) {
 
   fields.orphanSummary.innerHTML = `
     <div class="usage-kpis">
-      <div><strong>${Number(summary.totalObjects || 0).toLocaleString("zh-CN")}</strong><span>R2 对象总数</span></div>
+      <div><strong>${Number(summary.totalObjects || 0).toLocaleString("zh-CN")}</strong><span>文件总数</span></div>
       <div><strong>${Number(summary.referenced || 0).toLocaleString("zh-CN")}</strong><span>已被引用</span></div>
-      <div><strong>${reclaimableCount.toLocaleString("zh-CN")}</strong><span>可清理对象</span></div>
+      <div><strong>${reclaimableCount.toLocaleString("zh-CN")}</strong><span>可清理文件</span></div>
       <div><strong>${window.blog.escapeHtml(summary.reclaimableHuman || "0 B")}</strong><span>预计释放</span></div>
     </div>
     <div class="usage-detail">
       <div>
         <h4>可删除</h4>
-        <p><span>孤儿媒体</span><strong>${Number(summary.orphanMedia || 0).toLocaleString("zh-CN")} 个</strong></p>
+        <p><span>闲置媒体文件</span><strong>${Number(summary.orphanMedia || 0).toLocaleString("zh-CN")} 个</strong></p>
         <p><span>旧文章 Markdown</span><strong>${Number(summary.legacyPostMd || 0).toLocaleString("zh-CN")} 个</strong></p>
         <p><span>保留快照</span><strong>${Number(summary.snapshotsKept || 0).toLocaleString("zh-CN")} 个</strong></p>
-        <p><span>未知前缀保留</span><strong>${Number(summary.unknownKept || 0).toLocaleString("zh-CN")} 个</strong></p>
+        <p><span>其他目录保留</span><strong>${Number(summary.unknownKept || 0).toLocaleString("zh-CN")} 个</strong></p>
       </div>
       <div>
-        <h4>对象示例</h4>
-        ${renderObjectSamples([...orphanMedia, ...legacyPostMd], "暂无可清理对象。")}
+        <h4>文件示例</h4>
+        ${renderObjectSamples([...orphanMedia, ...legacyPostMd], "暂无可清理文件。")}
       </div>
     </div>
-    ${unknown.length ? `<p class="meta">未知前缀对象不会自动删除：${window.blog.escapeHtml(unknown.slice(0, 3).map((item) => item.key).join("，"))}${unknown.length > 3 ? " 等" : ""}</p>` : ""}
+    ${unknown.length ? `<p class="meta">其他目录文件不会自动删除：${window.blog.escapeHtml(unknown.slice(0, 3).map((item) => item.key).join("，"))}${unknown.length > 3 ? " 等" : ""}</p>` : ""}
   `;
 }
 
@@ -268,8 +268,8 @@ async function saveRecruitmentStatus() {
       await saveSiteJsonRecord(RECRUITMENT_STATUS_KEY, "招新状态", { version: 1, closed });
       setRecruitmentMessage(
         closed
-          ? "已切换为「已结束」：加入页收起招新流程，首页与加入页显示招新收官入口，sitemap 收录 /recap。"
-          : "已切换为「进行中」：加入页恢复招新流程与报名信息，收官入口隐藏，sitemap 移除 /recap。",
+          ? "已切换为「已结束」：加入页收起招新流程，首页与加入页显示招新收官入口，并开放 /recap 收录。"
+          : "已切换为「进行中」：加入页恢复招新流程与报名信息，隐藏收官入口并停止收录 /recap。",
       );
     } catch (error) {
       setRecruitmentMessage(`保存失败：${error.message || error}`);

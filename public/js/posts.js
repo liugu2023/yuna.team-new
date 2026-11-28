@@ -620,7 +620,7 @@ async function renderPost() {
 
   const slug = new URLSearchParams(location.search).get("slug");
   if (!slug) {
-    article.innerHTML = '<p class="error">缺少文章链接标识。</p>';
+    article.innerHTML = '<p class="empty-state error">没有找到这篇文章，回文章列表看看吧。</p>';
     return;
   }
 
@@ -643,7 +643,7 @@ async function renderPost() {
     const authorRow = document.querySelector("[data-article-author-row]");
     const tagNode = document.querySelector("[data-article-tag]");
     if (heroTitle) heroTitle.textContent = data.post.title;
-    if (heroLead) heroLead.textContent = data.post.excerpt || "协会文章与学习记录。";
+    if (heroLead) heroLead.textContent = data.post.excerpt || "";
     if (published) published.textContent = publishedDate;
     if (updated) updated.textContent = editedAfterPublish && editorName ? `${updatedDate} · ${editorName}` : updatedDate;
     if (updatedRow) updatedRow.hidden = !editedAfterPublish;

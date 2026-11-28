@@ -35,15 +35,15 @@ const FALLBACK: Record<string, BlockContent> = {
     fields: {
       eyebrow: "Join YUNA",
       title: "加入燕山大学大学生网络信息协会。",
-      lead: "这里用于集中维护招新说明、报名入口、方向介绍和答疑安排。当前内容为占位，后续可由管理员直接在页面上编辑。",
+      lead: "无论你是刚接触技术，还是想找同伴一起做项目，都欢迎来认识我们。这里整理了招新流程、四个部门方向与联系入口。",
       primaryAction: "报名与联系",
       secondaryAction: "先看看部门",
     },
     hrefs: { primaryAction: "#contact", secondaryAction: "/departments.html" },
   },
-  "join-kpi-time": { fields: { title: "时间", body: "待补充" } },
+  "join-kpi-time": { fields: { title: "时间", body: "按学期公告" } },
   "join-kpi-target": { fields: { title: "对象", body: "面向在校同学" } },
-  "join-kpi-contact": { fields: { title: "答疑", body: "待补充" } },
+  "join-kpi-contact": { fields: { title: "答疑", body: "群聊与办公室" } },
   "join-process-heading": {
     fields: {
       eyebrow: "Process",
@@ -52,18 +52,18 @@ const FALLBACK: Record<string, BlockContent> = {
     },
   },
   "join-process-register": {
-    fields: { title: "报名入口", body: "这里放置报名方式、报名表链接或群聊入口。当前为占位内容。" },
+    fields: { title: "报名入口", body: "填写招新报名表或加入招新答疑群，提交基本信息与感兴趣的方向，具体入口以当期招新通知为准。" },
   },
   "join-process-briefing": {
-    fields: { title: "宣讲与答疑", body: "这里填写宣讲时间、地点、线上会议或答疑群信息。" },
+    fields: { title: "宣讲与答疑", body: "参加协会宣讲会或在答疑群里和学长学姐交流，了解各部门平时在做什么，再选择适合自己的方向。" },
   },
   "join-process-result": {
-    fields: { title: "方向确认", body: "这里说明加入后的方向选择、后续通知和第一次活动安排。" },
+    fields: { title: "方向确认", body: "双向了解后确认加入方向，我们会通过短信或协会群发送后续通知与首次见面安排。" },
   },
   "join-contact-card": {
     fields: {
       title: "联系与报名方式",
-      body: "这里可以填写报名表链接、QQ群、负责人联系方式、截止时间和注意事项。当前为占位内容。",
+      body: "当期报名表链接、招新答疑群与截止时间会随招新开启同步更新；平时也欢迎直接来东西区办公室找我们聊聊。",
       primaryAction: "先认识协会",
       secondaryAction: "看办公室位置",
     },
@@ -91,10 +91,10 @@ const FALLBACK: Record<string, BlockContent> = {
     },
     hrefs: { primaryAction: "/team.html#office", secondaryAction: "/team.html" },
   },
-  "recap-stat-signup": { fields: { title: "报名", body: "待补充" } },
-  "recap-stat-majors": { fields: { title: "覆盖院系", body: "待补充" } },
-  "recap-stat-interviews": { fields: { title: "面试场次", body: "待补充" } },
-  "recap-stat-admitted": { fields: { title: "录取", body: "待补充" } },
+  "recap-stat-signup": { fields: { title: "报名", body: "统计中" } },
+  "recap-stat-majors": { fields: { title: "覆盖院系", body: "统计中" } },
+  "recap-stat-interviews": { fields: { title: "面试场次", body: "统计中" } },
+  "recap-stat-admitted": { fields: { title: "录取", body: "统计中" } },
 };
 
 const STEP_BLOCKS: Array<[string, string]> = [

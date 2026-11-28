@@ -229,7 +229,7 @@ function ensureFriendLinksModal() {
       <div class="modal-head">
         <div>
           <h2>编辑友链</h2>
-          <p class="meta">保存后写入 D1 数据库，并同步到所有页面页脚。</p>
+          <p class="meta">保存后立即生效，并同步更新到全站页脚。</p>
         </div>
         <button type="button" class="icon-button is-close" data-friend-links-close aria-label="关闭编辑器">×</button>
       </div>
@@ -379,7 +379,7 @@ function ensureFooterCopyModal() {
       <div class="modal-head">
         <div>
           <h2>编辑页脚</h2>
-          <p class="meta">保存后写入 D1 数据库，仅更新当前页面类型的页脚文案。</p>
+          <p class="meta">保存后立即生效，仅更新当前页面的页脚文案。</p>
         </div>
         <button type="button" class="icon-button is-close" data-footer-copy-close aria-label="关闭编辑器">×</button>
       </div>

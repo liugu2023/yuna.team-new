@@ -30,7 +30,7 @@ export async function getDiscovery(env: Env): Promise<OidcDiscovery> {
   if (cached) return cached;
 
   const response = await fetch(`${issuer}/.well-known/openid-configuration`);
-  if (!response.ok) throw new Error("无法加载 Zitadel OIDC 配置");
+  if (!response.ok) throw new Error("暂时无法连接统一登录服务，请稍后重试。");
   const discovery = await response.json<OidcDiscovery>();
   discoveryCache.set(issuer, discovery);
   return discovery;
@@ -118,7 +118,7 @@ export async function getUserInfo(env: Env, accessToken: string): Promise<UserIn
     headers: { authorization: `Bearer ${accessToken}` },
   });
 
-  if (!response.ok) throw new Error("无法读取 Zitadel 用户信息");
+  if (!response.ok) throw new Error("暂时无法读取登录账号信息，请稍后重试。");
   return response.json<UserInfo>();
 }
 

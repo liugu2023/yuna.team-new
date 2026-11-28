@@ -51,7 +51,7 @@ function forbiddenPage(): string {
           <a href="/lesson-plan.html">授课计划</a>
           <a href="/projects.html">协会项目</a>
           <a href="/team.html">关于协会</a>
-          <span data-user-nav data-login-label="后台入口"><a href="/admin-login.html">后台入口</a></span>
+          <span data-user-nav data-login-label="成员登录"><a href="/admin-login.html">成员登录</a></span>
         </nav>
       </div>
     </header>
@@ -62,10 +62,10 @@ function forbiddenPage(): string {
         <section class="forbidden-card reveal is-scale">
           <p class="forbidden-code" aria-hidden="true">403</p>
           <h1>这扇门暂时没为你打开</h1>
-          <p class="lead">你已经登录，但当前账号还没有后台管理权限。如果这是误会，请联系管理员分配对应的项目角色，然后退出重新登录。</p>
+          <p class="lead">你已经登录，但当前账号还没有后台管理权限。如果这是误会，请联系管理员开通后台权限，然后退出重新登录。</p>
           <div class="forbidden-actions">
             <a class="btn primary" href="/">返回首页<span class="arrow" aria-hidden="true"></span></a>
-            <a class="btn secondary" href="/admin-login.html">回到后台入口</a>
+            <a class="btn secondary" href="/admin-login.html">回到登录页</a>
           </div>
         </section>
       </div>

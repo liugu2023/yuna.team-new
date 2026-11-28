@@ -13,7 +13,7 @@ async function renderStaticPage() {
 
   const staticPage = resolveStaticMarkdownPage(params);
   if (!staticPage) {
-    container.innerHTML = '<div class="article-body"><p class="empty-state error">页面路径无效。</p></div>';
+    container.innerHTML = '<div class="article-body"><p class="empty-state error">这个页面不存在，或链接地址有误。</p></div>';
     return;
   }
 
@@ -51,7 +51,7 @@ async function renderDepartmentMarkdownPage() {
 async function renderDepartmentMarkdownContainer(container) {
   const page = container.dataset.departmentMarkdownPage || "";
   if (!isSafeMarkdownPath(page)) {
-    container.innerHTML = '<div class="article-body"><p class="empty-state error">部门页面路径无效。</p></div>';
+    container.innerHTML = '<div class="article-body"><p class="empty-state error">没有找到对应的部门介绍。</p></div>';
     return;
   }
 
@@ -82,7 +82,7 @@ async function renderDepartmentMarkdownContainer(container) {
     title,
     markdown,
     editorTitle: `编辑${defaultTitle}详情`,
-    editorHelper: "保存后会作为固定 Markdown 页面写入 D1，并纳入 Markdown 备份。",
+    editorHelper: "保存后会更新当前部门介绍，并自动纳入内容备份。",
   });
 }
 
@@ -124,7 +124,7 @@ function pageTitleFromPath(path) {
 
 async function renderSiteRecord(container, key) {
   if (!/^[a-z0-9_-]+$/i.test(key)) {
-    container.innerHTML = '<div class="article-body"><p class="empty-state error">内容标识无效。</p></div>';
+    container.innerHTML = '<div class="article-body"><p class="empty-state error">没有找到对应内容，链接地址可能有误。</p></div>';
     return;
   }
 

@@ -22,14 +22,14 @@ function projectSafeUrl(value) {
 
 function normalizeProjectCatalog(content) {
   const value = typeof content === "string" ? JSON.parse(content) : content;
-  if (!value || !Array.isArray(value.projects)) throw new Error("项目数据格式有误，请联系管理员检查。");
+  if (!value || !Array.isArray(value.projects)) throw new Error("项目信息暂时无法读取，请稍后重试。");
   const ids = new Set();
   return value.projects.map((item) => {
     if (!item || typeof item !== "object" || !String(item.id || "").trim() || !String(item.title || "").trim()) {
-      throw new Error("项目数据缺少名称或标识，请联系管理员检查。");
+      throw new Error("有项目信息填写不完整，请联系维护同学检查。");
     }
     const id = String(item.id).trim();
-    if (ids.has(id)) throw new Error("项目标识重复，请联系管理员检查。");
+    if (ids.has(id)) throw new Error("项目信息存在重复条目，请联系维护同学检查。");
     ids.add(id);
     return {
       id, title: String(item.title).trim(), category: String(item.category || "协会项目").trim(),
@@ -44,10 +44,10 @@ function normalizeProjectCatalog(content) {
 
 async function readProjectCatalog() {
   const data = await fetchJson('/api/site?keys=' + PROJECT_CATALOG_KEY);
-  if (!data.records || !Object.hasOwn(data.records, PROJECT_CATALOG_KEY)) throw new Error('项目接口返回的数据不完整，请重试。');
+  if (!data.records || !Object.hasOwn(data.records, PROJECT_CATALOG_KEY)) throw new Error('项目信息暂时没能加载完整，请稍后重试。');
   const record = data.records[PROJECT_CATALOG_KEY];
   if (record === null) return null;
-  if (!record || record.kind !== 'json') throw new Error('项目记录类型有误，请联系管理员检查。');
+  if (!record || record.kind !== 'json') throw new Error('项目数据格式异常，请联系维护同学检查。');
   return normalizeProjectCatalog(record.content);
 }
 
@@ -118,10 +118,10 @@ async function renderProjectsPage() {
       <article class="project-card surface-card">
         <div class="project-card-top"><span class="project-category">${escapeHtml(project.category)}</span><div class="project-card-badges">${projectNetworkBadge(project)}<span class="project-status tag">${PROJECT_STATUS_LABELS[project.status]}</span></div></div>
         <h3 class="project-title">${escapeHtml(project.title)}</h3>
-        <p class="project-summary">${escapeHtml(project.summary || "项目介绍待补充。")}</p>
+        <p class="project-summary">${escapeHtml(project.summary || "暂无项目简介。")}</p>
         ${project.tags.length ? `<div class="contact-row">${project.tags.map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("")}</div>` : ""}
         <div class="project-card-footer">
-          <p class="project-owner meta">${escapeHtml(project.owner || "参与团队待补充")}</p>
+          <p class="project-owner meta">${escapeHtml(project.owner || "YUNA 协会")}</p>
           <div class="project-actions">
             <button class="btn primary compact" type="button" data-project-open="${escapeHtml(project.id)}" aria-label="查看${escapeHtml(project.title)}详情">项目详情<span class="arrow" aria-hidden="true"></span></button>
             ${projectExternalLink(project.siteUrl, "访问项目")}
@@ -183,13 +183,13 @@ async function renderProjectsPage() {
     const title = modal.querySelector("[data-project-detail-title]");
     title.textContent = project.title;
     modal.querySelector("[data-project-detail-meta]").innerHTML = projectNetworkBadge(project)
-      + `<span>${escapeHtml(PROJECT_STATUS_LABELS[project.status] + " · " + project.category + " · " + (project.owner || "参与团队待补充"))}</span>`;
+      + `<span>${escapeHtml(PROJECT_STATUS_LABELS[project.status] + " · " + project.category + " · " + (project.owner || "YUNA 协会"))}</span>`;
     modal.querySelector("[data-project-access-note]").textContent = project.network === "internal"
-      ? "内网项目：需连接燕山大学校园网才能访问的项目。"
-      : project.network === "public" ? "公网项目：可直接通过公网访问的项目。"
+      ? "内网项目：需连接燕山大学校园网访问。"
+      : project.network === "public" ? "公网项目：可通过公网直接访问。"
       : "访问范围尚未标注，请参考项目说明或联系维护团队。";
     const body = modal.querySelector("[data-project-detail-body]");
-    body.innerHTML = markdownToHtml(project.description || project.summary || "项目介绍待补充。");
+    body.innerHTML = markdownToHtml(project.description || project.summary || "暂无详细介绍。");
     enhanceArticleBody(body);
     modal.querySelector("[data-project-detail-links]").innerHTML = '<button class="btn secondary" type="button" data-project-close>关闭</button>'
       + projectExternalLink(project.repoUrl, "项目仓库", { primary: !project.siteUrl, compact: false })

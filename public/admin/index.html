@@ -85,7 +85,7 @@
               <div class="admin-table">
                 <div class="control-row admin-toolbar">
                   <label class="input-affix">
-                    <input class="search-input" data-search data-hotkey="/" placeholder="搜索标题、摘要、标签、作者或链接标识" aria-label="搜索文章" />
+                    <input class="search-input" data-search data-hotkey="/" placeholder="搜索标题、摘要、标签、作者或网址后缀" aria-label="搜索文章" />
                     <kbd>/</kbd>
                   </label>
                   <select class="select-input" data-filter-status aria-label="按状态筛选文章">
@@ -239,7 +239,7 @@
               <section class="tool-card">
                 <div class="tool-card-head">
                   <h3>招新状态</h3>
-                  <p>控制前台怎么展示招新：进行中时显示招新流程与报名信息；已结束时收起它们，改为显示招新收官提示，并把收官页 /recap 放进 sitemap 与首页入口。</p>
+                  <p>控制前台怎么展示招新：进行中时显示招新流程与报名信息；已结束时收起它们，改为显示招新收官提示，并开放收官页 /recap 的首页入口与搜索收录。</p>
                 </div>
                 <label class="recruit-status">
                   <span>当前状态</span>
@@ -256,7 +256,7 @@
               <section class="tool-card">
                 <div class="tool-card-head">
                   <h3>容量检测</h3>
-                  <p>D1 各表记录数与占用估算，R2 存储桶对象数量与已用空间。</p>
+                  <p>查看数据库（D1）的记录数与占用估算，以及媒体存储（R2）的文件数量与已用空间。</p>
                 </div>
                 <div class="usage-panel" data-usage-summary>
                   <p class="empty-state">还没检测过，点下面的按钮看看。</p>
@@ -268,22 +268,22 @@
               </section>
               <section class="tool-card">
                 <div class="tool-card-head">
-                  <h3>R2 引用清理</h3>
-                  <p>对比 R2 对象和数据库引用，找出没有被文章、知识库、页面文案或历史备份引用的媒体文件。</p>
+                  <h3>闲置媒体清理</h3>
+                  <p>比对已上传的媒体文件和站内内容，找出没有被文章、页面文案或历史备份使用的闲置文件。</p>
                 </div>
                 <div class="usage-panel" data-orphan-summary>
                   <p class="empty-state">先检测一次，再决定要不要删。</p>
                 </div>
                 <div class="editor-actions tool-card-foot">
                   <button class="btn secondary compact" type="button" data-scan-orphans>检测引用情况</button>
-                  <button class="btn danger compact" type="button" data-delete-orphans>检测并删除可清理对象</button>
+                  <button class="btn danger compact" type="button" data-delete-orphans>检测并清理闲置文件</button>
                 </div>
                 <p class="meta" aria-live="polite" data-orphan-message></p>
               </section>
               <section class="tool-card">
                 <div class="tool-card-head">
                   <h3>内容备份</h3>
-                  <p>保存文章、固定页面或导入数据后，可手动把 Markdown 同步到 GitHub，留一份可追踪的备份。</p>
+                  <p>保存文章、资料页或导入数据后，可手动把 Markdown 内容同步到 GitHub，留一份可追踪的备份。</p>
                 </div>
                 <div class="editor-actions tool-card-foot">
                   <button class="btn primary compact" type="button" data-sync-markdown>立即同步到 GitHub</button>
@@ -314,7 +314,7 @@
         <div class="modal-head">
           <div>
             <h2>强制导入站点数据</h2>
-            <p class="meta">导入会覆盖当前文章、固定页面和历史备份。导入前系统会自动保存一份 R2 快照。</p>
+            <p class="meta">导入会覆盖当前文章、资料页和历史备份。导入前系统会自动留存一份云端备份快照。</p>
           </div>
           <button type="button" class="icon-button is-close" data-import-close aria-label="关闭导入弹窗">×</button>
         </div>

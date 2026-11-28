@@ -24,7 +24,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, request }) => {
   const identity = userInfo.email ?? userInfo.preferred_username;
 
   if (!identity) {
-    return new Response("登录成功，但 Zitadel 没有返回邮箱或用户名，无法创建后台会话。", {
+    return new Response("登录验证已通过，但账号缺少邮箱或用户名信息，暂时无法进入后台，请联系管理员核对账号资料。", {
       status: 403,
     });
   }
