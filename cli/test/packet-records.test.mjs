@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execFile } from "node:child_process";
-import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -15,10 +15,13 @@ const target = cache => path.join(cache, "games", PACKET_RULESET, "records.json"
 const document = entries => JSON.stringify({ version: 1, ruleset: PACKET_RULESET, entries });
 
 async function cacheDirectory(t) {
-  const root = await mkdtemp(path.join(os.tmpdir(), "yuna-packet-records-"));
+  const parent = await realpath(os.tmpdir());
+  const root = await mkdtemp(path.join(parent, "yuna-packet-records-"));
   t.after(async () => {
-    assert.ok(path.resolve(root).startsWith(path.join(path.resolve(os.tmpdir()), "yuna-packet-records-")));
-    await rm(root, { recursive: true, force: true });
+    const resolved = await realpath(root);
+    assert.equal(path.dirname(resolved), parent);
+    assert.ok(path.basename(resolved).startsWith("yuna-packet-records-"));
+    await rm(resolved, { recursive: true, force: true });
   });
   return root;
 }
