@@ -15,7 +15,7 @@ import { style, wrapText } from "./ui.js";
 import { isTerminalOutputOwned } from "./terminal-errors.js";
 
 /** 兜底版本号；bin/yuna.mjs 会优先传 cli/package.json 里的版本。 */
-export const VERSION = "0.3.0";
+export const VERSION = "0.4.0";
 
 interface CommandDefinition {
   summary: string;

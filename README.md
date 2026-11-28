@@ -338,9 +338,7 @@ npm run db:migrate
 
 ## 命令行工具（yuna CLI）
 
-`cli/` 是一个独立的 npm 包（workspace，发布名 `yuna-team`，命令名 `yuna`），把站点公开接口搬到终端：招新信息、文章、项目、授课计划，也有离线数据包冒险。官网独立介绍页为 [`/cli`](https://www.yuna.team/cli)，从首页、加入页、项目页和页脚都可进入。首页和加入页的 `yuna join --with curiosity` 点击后复制最新已发布版本的临时运行命令。
-
-当前源码另包含文章关键词搜索（`posts Docker`）、下一节课（`lesson --next`）、网络诊断（`doctor`）、完整代码与附件链接渲染，以及更详细的子命令帮助。发布状态见 `cli/CHANGELOG.md`；标为未发布的功能请先本地构建体验。
+`cli/` 是一个独立的 npm 包（workspace，发布名 `yuna-team`，命令名 `yuna`），把站点公开接口搬到终端：招新信息、文章与关键词搜索、项目、授课计划与下一节课查询、网络诊断，也有离线数据包冒险与运维值班小游戏。官网独立介绍页为 [`/cli`](https://www.yuna.team/cli)，从首页、加入页、项目页和页脚都可进入。首页和加入页的 `yuna join --with curiosity` 点击后复制最新已发布版本的临时运行命令。
 
 ```bash
 npm run cli:build        # 编译（tsc → cli/dist）
@@ -348,7 +346,7 @@ npm run cli -- posts -n 5
 node cli/bin/yuna.mjs join --base http://127.0.0.1:8788   # 本地联调
 ```
 
-- 命令：`join`、`posts`、`read <编号|slug>`、`projects`、`lesson`、`open <页面>`；全局 `--json`、`--base`（或 `YUNA_API_BASE`）、`--proxy`。
+- 命令：`join`、`posts [关键词]`、`read <编号|slug>`、`projects [关键词]`、`lesson`、`open <页面>`、`doctor`、`play <packet|oncall>`；全局 `--json`、`--base`（或 `YUNA_API_BASE`）、`--proxy`。
 - 只读公开接口，不需要密钥，不写入线上数据；记录缺失时退回页面内置文案，项目为空时输出与网页一致的空状态。
 - 运行时只有一个依赖（undici，在直连连接失败后的兼容重试或传了 `--proxy` 时加载）；单文件二进制通过 GitHub Release 分发。
 - 发版：推 `cli-vX.Y.Z` tag 后由 `.github/workflows/cli.yml` 自动发布到 npm 并编译六平台单文件二进制挂到 Release；日常检查在 `.github/workflows/ci.yml`。
